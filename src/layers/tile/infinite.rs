@@ -36,19 +36,21 @@ impl InfiniteTileLayerData {
         parse_tag!(elem, {
             "chunk" => |elem| {
                 let chunk = InternalChunk::new(elem, e.clone(), c.clone(), tilesets)?;
-                for x in chunk.x..chunk.x + chunk.width as i32 {
-                    for y in chunk.y..chunk.y + chunk.height as i32 {
-                        let chunk_pos = ChunkData::tile_to_chunk_pos(x, y);
-                        let relative_pos = (x - chunk_pos.0 * ChunkData::WIDTH as i32, y - chunk_pos.1 * ChunkData::HEIGHT as i32);
+                for (y, mut row) in chunk.rows() {
+                    let mut x = i64::from(chunk.x);
+                    while !row.is_empty() {
+                        let tile_x = x as i32;
+                        let chunk_pos = ChunkData::tile_to_chunk_pos(tile_x, y);
+                        let relative_pos = (tile_x - chunk_pos.0 * ChunkData::WIDTH as i32, y - chunk_pos.1 * ChunkData::HEIGHT as i32);
                         let chunk_index = (relative_pos.0 + relative_pos.1 * ChunkData::WIDTH as i32) as usize;
-                        let internal_pos = (x - chunk.x, y - chunk.y);
-                        let internal_index = (internal_pos.0 + internal_pos.1 * chunk.width as i32) as usize;
-
-                        if internal_index >= chunk.tiles.len() {
-                            return Err(Error::InvalidTileFound);
-                        }
-
-                        chunks.entry(chunk_pos).or_insert_with(ChunkData::new).tiles[chunk_index] = chunk.tiles[internal_index];
+                        let len = row.len().min(ChunkData::WIDTH as usize - relative_pos.0 as usize);
+                        let (source, rest) = row.split_at(len);
+                        chunks.entry(chunk_pos)
+                            .or_insert_with(ChunkData::new)
+                            .tiles[chunk_index..chunk_index + len]
+                            .copy_from_slice(source);
+                        row = rest;
+                        x += len as i64;
                     }
                 }
                 Ok(())
@@ -175,8 +177,7 @@ struct InternalChunk {
     /// The Y coordinate of the top-left-most tile in the chunk.
     /// Corresponds to the `y` attribute in the TMX format.
     y: i32,
-    width: u32,
-    height: u32,
+    width: usize,
     tiles: Vec<Option<LayerTileData>>,
 }
 
@@ -197,15 +198,36 @@ impl InternalChunk {
             (x, y, width, height)
         );
 
-        let tiles = parse_data_line(encoding, compression, elem, tilesets)?;
+        let mut tiles = parse_data_line(encoding, compression, elem, tilesets)?;
 
-        Ok(InternalChunk {
-            x,
-            y,
-            width,
-            height,
-            tiles,
-        })
+        if width != 0 && height != 0 {
+            let last_x = i64::from(x) + i64::from(width) - 1;
+            let last_y = i64::from(y) + i64::from(height) - 1;
+            if last_x > i64::from(i32::MAX) || last_y > i64::from(i32::MAX) {
+                return Err(Error::RangeError(
+                    "Chunk tiles exceed the i32 coordinate range".into(),
+                ));
+            }
+        }
+
+        let width = width as usize;
+        let tile_count = width
+            .checked_mul(height as usize)
+            .ok_or(Error::InvalidTileFound)?;
+        if tiles.len() < tile_count {
+            return Err(Error::InvalidTileFound);
+        }
+        tiles.truncate(tile_count);
+
+        Ok(InternalChunk { x, y, width, tiles })
+    }
+
+    fn rows(&self) -> impl Iterator<Item = (i32, &[Option<LayerTileData>])> {
+        // A zero-width chunk has no tiles, but chunks_exact still needs a nonzero width.
+        self.tiles
+            .chunks_exact(self.width.max(1))
+            .enumerate()
+            .map(|(offset, row)| ((i64::from(self.y) + offset as i64) as i32, row))
     }
 }
 
