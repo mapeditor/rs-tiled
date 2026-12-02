@@ -250,13 +250,7 @@ impl Map {
                 let res = Tileset::parse_xml_in_map(elem, map_path, reader, cache)?;
                 match res.result_type {
                     EmbeddedParseResultType::ExternalReference { tileset_path } => {
-                        let tileset = if let Some(ts) = cache.get_tileset(&tileset_path) {
-                            ts
-                        } else {
-                            let tileset = Arc::new(crate::parse::xml::parse_tileset(&tileset_path,  reader, cache)?);
-                            cache.insert_tileset(tileset_path.clone(), tileset.clone());
-                            tileset
-                        };
+                        let tileset = crate::parse::external_tileset(&tileset_path, reader, cache)?;
 
                         tilesets.push(MapTilesetGid{first_gid: res.first_gid, tileset});
                     }

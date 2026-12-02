@@ -294,20 +294,18 @@ pub(crate) struct EmbeddedParseResult {
 }
 
 /// Internal structure for holding mid-parse information.
-struct TilesetProperties {
-    spacing: Option<u32>,
-    margin: Option<u32>,
-    tilecount: Option<u32>,
-    columns: Option<u32>,
-    name: String,
-    user_type: String,
-    tile_width: u32,
-    tile_height: u32,
-    tile_render_size: Option<TileRenderSize>,
-    fill_mode: Option<FillMode>,
-    object_alignment: Option<ObjectAlignment>,
-    /// The root all non-absolute paths contained within the tileset are relative to.
-    root_path: PathBuf,
+pub(crate) struct TilesetProperties {
+    pub spacing: Option<u32>,
+    pub margin: Option<u32>,
+    pub tilecount: Option<u32>,
+    pub columns: Option<u32>,
+    pub name: String,
+    pub user_type: String,
+    pub tile_width: u32,
+    pub tile_height: u32,
+    pub tile_render_size: Option<TileRenderSize>,
+    pub fill_mode: Option<FillMode>,
+    pub object_alignment: Option<ObjectAlignment>,
 }
 
 impl Tileset {
@@ -473,8 +471,6 @@ impl Tileset {
             ((spacing, margin, columns, name, user_type, user_class), (tile_render_size, fill_mode, object_alignment), (tilecount, tile_width, tile_height))
         );
 
-        let root_path = path.parent().ok_or(Error::PathIsNotFile)?.to_owned();
-
         Self::finish_parsing_xml(
             elem,
             path.to_owned(),
@@ -483,7 +479,6 @@ impl Tileset {
                 margin,
                 name: name.unwrap_or_default(),
                 user_type: user_type.or(user_class).unwrap_or_default(),
-                root_path,
                 columns,
                 tilecount,
                 tile_height,
@@ -510,10 +505,11 @@ impl Tileset {
         let mut wang_sets = Vec::new();
         let mut offset = (0i32, 0i32);
         let mut transformations = Transformations::default();
+        let root_path = container_path.parent().ok_or(Error::PathIsNotFile)?;
 
         parse_tag!(elem, {
             "image" => |elem| {
-                image = Some(Image::new(elem, &prop.root_path)?);
+                image = Some(Image::new(elem, root_path)?);
                 Ok(())
             },
             "tileoffset" => |elem| {
@@ -529,7 +525,7 @@ impl Tileset {
                 Ok(())
             },
             "tile" => |elem| {
-                let (id, tile) = TileData::new(elem, &prop.root_path, reader, cache)?;
+                let (id, tile) = TileData::new(elem, root_path, reader, cache)?;
                 tiles.insert(id, tile);
                 Ok(())
             },
@@ -545,6 +541,29 @@ impl Tileset {
             },
         });
 
+        Self::from_parts(
+            container_path,
+            prop,
+            image,
+            tiles,
+            wang_sets,
+            properties,
+            offset,
+            transformations,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_parts(
+        container_path: PathBuf,
+        prop: TilesetProperties,
+        image: Option<Image>,
+        tiles: HashMap<TileId, TileData>,
+        wang_sets: Vec<WangSet>,
+        properties: Properties,
+        offset: (i32, i32),
+        transformations: Transformations,
+    ) -> Result<Self> {
         let margin = prop.margin.unwrap_or(0);
         let spacing = prop.spacing.unwrap_or(0);
         let too_many_tiles = || Error::MalformedAttributes("Tile count exceeds u32".into());
