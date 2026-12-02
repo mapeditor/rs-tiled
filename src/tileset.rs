@@ -393,15 +393,13 @@ impl<'a> Iterator for Tiles<'a> {
     fn next(&mut self) -> Option<Self::Item> {
         let id = self.next_sheet_id;
         let in_sheet = id < self.tileset.tiles.sheet_count;
-        let (id, data) = if let Some(((explicit_id, data), rest)) = self.explicit.split_first()
-            && (!in_sheet || *explicit_id == id)
-        {
-            self.explicit = rest;
-            (*explicit_id, data)
-        } else if in_sheet {
-            (id, self.default)
-        } else {
-            return None;
+        let (id, data) = match self.explicit.split_first() {
+            Some(((explicit_id, data), rest)) if !in_sheet || *explicit_id == id => {
+                self.explicit = rest;
+                (*explicit_id, data)
+            }
+            _ if in_sheet => (id, self.default),
+            _ => return None,
         };
         self.next_sheet_id += u32::from(in_sheet);
         self.remaining -= 1;
