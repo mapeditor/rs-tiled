@@ -4,6 +4,9 @@
 #![deny(unsafe_code)]
 #![deny(missing_copy_implementations)]
 #![deny(missing_debug_implementations)]
+// With neither map parser enabled (e.g. a world-only build), shared map
+// construction helpers and internal layer variants have no callers.
+#![cfg_attr(not(any(feature = "xml", feature = "json")), allow(dead_code))]
 
 mod animation;
 mod cache;

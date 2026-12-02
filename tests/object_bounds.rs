@@ -1,3 +1,5 @@
+#![cfg(feature = "xml")]
+
 use std::path::Path;
 
 use tiled::{Loader, Map, ObjectBounds, ObjectShape};

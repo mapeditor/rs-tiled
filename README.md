@@ -13,13 +13,18 @@ It provides a huge set of features as well as a strong wrapper over internal fea
 
 Documentation is available [on docs.rs](https://docs.rs/tiled/).
 
-TMX maps and TSX tilesets work out of the box. Enable the `json` Cargo feature
+The default `xml` feature loads TMX maps, TSX tilesets and TX templates. Enable the `json` Cargo feature
 to also read TMJ maps, TSJ tilesets and TJ object templates. All three may use
 the `.json` extension. Use `Loader::load_map` or `Loader::load_tileset` for
 either format, or `Loader::load_json_map` and `Loader::load_json_tileset` to
 read JSON regardless of the extension. External tilesets and templates may use
 a different format than the map and are read through the same resource reader
 and cache.
+
+For a JSON-only build without `quick-xml`, set `default-features = false` and
+`features = ["json"]`. Add `zstd` if you need Zstandard-compressed layers.
+If you disable defaults only to avoid `zstd`, use `features = ["xml"]` to keep
+XML support.
 
 The JSON reader targets Tiled's current format, not its legacy JSON 1 export
 with dictionary-style properties and tiles. JSON class members do not record
@@ -33,6 +38,8 @@ Code contributions are welcome as are bug reports, documentation, suggestions an
 ```rust
 use tiled::Loader;
 
+# #[cfg(not(feature = "xml"))] fn main() {}
+# #[cfg(feature = "xml")]
 fn main() {
     let mut loader = Loader::new();
     let map = loader.load_map("assets/tiled_base64_external.tmx").unwrap();

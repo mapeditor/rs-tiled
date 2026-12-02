@@ -1,11 +1,16 @@
-use std::{collections::HashMap, path::Path, sync::Arc};
+use std::sync::Arc;
+#[cfg(feature = "xml")]
+use std::{collections::HashMap, path::Path};
 
 use crate::{
-    Color, Gid, MapTilesetGid, ResourceCache, ResourceReader, Tile, TileId, Tileset,
-    error::{Error, Result},
-    properties::{Properties, parse_properties},
-    template::Template,
-    util::{get_attrs, map_wrapper, parse_tag, read_text_or_cdata},
+    Color, Gid, MapTilesetGid, Properties, Result, Template, Tile, TileId, Tileset,
+    util::map_wrapper,
+};
+#[cfg(feature = "xml")]
+use crate::{
+    Error, ResourceCache, ResourceReader,
+    parse::xml::util::{XmlElement, get_attrs, parse_tag, read_text_or_cdata},
+    parse_properties,
 };
 
 /// The location of the tileset this tile is in
@@ -261,11 +266,12 @@ impl ObjectData {
     }
 }
 
+#[cfg(feature = "xml")]
 impl ObjectData {
     /// If it is known that the object has no tile images in it (i.e. collision data)
     /// then we can pass in [`None`] as the tilesets
     pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         tilesets: Option<&[MapTilesetGid]>,
         for_tileset: Option<Arc<Tileset>>,
         // Base path is a directory to which all other files are relative to
@@ -330,7 +336,7 @@ impl ObjectData {
             let mut properties = HashMap::new();
 
             parse_tag!(elem, {
-                "ellipse" => |elem: crate::util::XmlElement<'_, R>| {
+                "ellipse" => |elem: XmlElement<'_, R>| {
                     shape = Some(ObjectShape::Ellipse {
                         width,
                         height,
@@ -338,7 +344,7 @@ impl ObjectData {
                     parse_tag!(elem, {});
                     Ok(())
                 },
-                "capsule" => |elem: crate::util::XmlElement<'_, R>| {
+                "capsule" => |elem: XmlElement<'_, R>| {
                     shape = Some(ObjectShape::Capsule {
                         width,
                         height,
@@ -354,7 +360,7 @@ impl ObjectData {
                     shape = Some(ObjectData::new_polygon(elem)?);
                     Ok(())
                 },
-                "point" => |elem: crate::util::XmlElement<'_, R>| {
+                "point" => |elem: XmlElement<'_, R>| {
                     #[allow(deprecated)]
                     {
                         shape = Some(ObjectShape::Point(x, y));
@@ -511,10 +517,9 @@ impl ObjectAttributes {
     }
 }
 
+#[cfg(feature = "xml")]
 impl ObjectData {
-    fn new_polyline<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
-    ) -> Result<ObjectShape> {
+    fn new_polyline<R: std::io::BufRead>(elem: XmlElement<'_, R>) -> Result<ObjectShape> {
         let points = get_attrs!(
             for v in (elem.attrs) {
                 "points" => points ?= ObjectData::parse_points(v),
@@ -525,9 +530,7 @@ impl ObjectData {
         Ok(ObjectShape::Polyline { points })
     }
 
-    fn new_polygon<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
-    ) -> Result<ObjectShape> {
+    fn new_polygon<R: std::io::BufRead>(elem: XmlElement<'_, R>) -> Result<ObjectShape> {
         let points = get_attrs!(
             for v in (elem.attrs) {
                 "points" => points ?= ObjectData::parse_points(v),
@@ -539,7 +542,7 @@ impl ObjectData {
     }
 
     fn new_text<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         width: f32,
         height: f32,
     ) -> Result<ObjectShape> {
@@ -709,6 +712,9 @@ impl<'map> Object<'map> {
     /// # Example
     ///
     /// ```
+    /// # #[cfg(not(feature = "xml"))] fn main() {}
+    /// # #[cfg(feature = "xml")]
+    /// # fn main() {
     /// # use std::path::Path;
     /// # use tiled::Loader;
     /// # let tmx = br#"<map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="16" tileheight="16">
@@ -722,6 +728,7 @@ impl<'map> Object<'map> {
     /// let bounds = object.local_bounding_rect();
     /// assert_eq!((bounds.min_x, bounds.min_y), (0.0, 0.0));
     /// assert_eq!((bounds.width(), bounds.height()), (12.0, 8.0));
+    /// # }
     /// ```
     pub fn local_bounding_rect(&self) -> ObjectBounds {
         let bounds = self.shape.local_bounding_rect();

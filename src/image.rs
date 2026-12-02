@@ -1,9 +1,12 @@
-use std::path::{Path, PathBuf};
+#[cfg(feature = "xml")]
+use std::path::Path;
+use std::path::PathBuf;
 
+use crate::Color;
+#[cfg(feature = "xml")]
 use crate::{
     error::Result,
-    properties::Color,
-    util::{XmlElement, get_attrs, parse_tag},
+    parse::xml::util::{XmlElement, get_attrs, parse_tag},
 };
 
 /// A reference to an image stored somewhere within the filesystem.
@@ -24,6 +27,8 @@ pub struct Image {
     /// use std::fs::File;
     /// use tiled::*;
     ///
+    /// # #[cfg(not(feature = "xml"))] fn main() {}
+    /// # #[cfg(feature = "xml")]
     /// # fn main() -> std::result::Result<(), Box<dyn std::error::Error>> {
     /// let map = Loader::new().load_tmx_map("assets/folder/tiled_relative_paths.tmx")?;
     ///
@@ -65,6 +70,7 @@ pub struct Image {
     pub transparent_colour: Option<Color>,
 }
 
+#[cfg(feature = "xml")]
 impl Image {
     pub(crate) fn new<R: std::io::BufRead>(
         elem: XmlElement<'_, R>,

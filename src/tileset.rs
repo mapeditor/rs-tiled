@@ -1,17 +1,22 @@
 use std::collections::HashMap;
 use std::fmt;
-use std::path::{Path, PathBuf};
+#[cfg(feature = "xml")]
+use std::path::Path;
+use std::path::PathBuf;
 use std::str::FromStr;
 use std::sync::LazyLock;
 
 use crate::error::{Error, Result};
 use crate::image::Image;
-use crate::properties::{Properties, parse_properties};
+use crate::properties::Properties;
 use crate::tile::{ImageRect, TileData};
+#[cfg(feature = "xml")]
 use crate::{
-    Gid, InvalidTilesetError, Orientation, ResourceCache, ResourceReader, Tile, TileId,
-    util::{get_attrs, parse_tag},
+    Gid, ResourceCache, ResourceReader,
+    parse::xml::util::{XmlElement, get_attrs, parse_tag},
+    parse_properties,
 };
+use crate::{InvalidTilesetError, Orientation, Tile, TileId};
 
 mod wangset;
 pub use wangset::*;
@@ -23,7 +28,7 @@ static DEFAULT_TILE_DATA: LazyLock<TileData> = LazyLock::new(TileData::default);
 /// Also see the [TMX docs](https://doc.mapeditor.org/en/stable/reference/tmx-map-format/#tileset).
 #[derive(Debug, PartialEq, Clone)]
 pub struct Tileset {
-    /// The path first used in a [`ResourceReader`] to load this tileset.
+    /// The path first used in a [`ResourceReader`](crate::ResourceReader) to load this tileset.
     ///
     /// For embedded tilesets, this path will be the same as the template or map's source.
     pub source: PathBuf,
@@ -305,11 +310,13 @@ impl fmt::Display for ObjectAlignment {
     }
 }
 
+#[cfg(feature = "xml")]
 pub(crate) enum EmbeddedParseResultType {
     ExternalReference { tileset_path: PathBuf },
     Embedded { tileset: Box<Tileset> },
 }
 
+#[cfg(feature = "xml")]
 pub(crate) struct EmbeddedParseResult {
     pub first_gid: Gid,
     pub result_type: EmbeddedParseResultType,
@@ -504,8 +511,9 @@ impl<'a> Iterator for Tiles<'a> {
 impl ExactSizeIterator for Tiles<'_> {}
 
 impl Tileset {
+    #[cfg(feature = "xml")]
     pub(crate) fn parse_xml_in_map<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         path: &Path, // Template or Map file
         reader: &mut impl ResourceReader,
         cache: &mut impl ResourceCache,
@@ -534,8 +542,9 @@ impl Tileset {
         })
     }
 
+    #[cfg(feature = "xml")]
     pub(crate) fn parse_xml<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         path: &Path,
         reader: &mut impl ResourceReader,
         cache: &mut impl ResourceCache,
@@ -584,8 +593,9 @@ impl Tileset {
         )
     }
 
+    #[cfg(feature = "xml")]
     fn finish_parsing_xml<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         container_path: PathBuf,
         prop: TilesetProperties,
         reader: &mut impl ResourceReader,
@@ -621,7 +631,7 @@ impl Tileset {
                 tiles.insert(id, tile);
                 Ok(())
             },
-            "wangsets" => |elem: crate::util::XmlElement<'_, R>| {
+            "wangsets" => |elem: XmlElement<'_, R>| {
                 parse_tag!(elem, {
                     "wangset" => |elem| {
                         let set = WangSet::new(elem)?;
@@ -714,9 +724,8 @@ impl Tileset {
 }
 
 /// Parse the optional <transformations hflip=... vflip=... rotate=... preferuntransformed=.../> tag.
-fn parse_transformations<R: std::io::BufRead>(
-    elem: crate::util::XmlElement<'_, R>,
-) -> Result<Transformations> {
+#[cfg(feature = "xml")]
+fn parse_transformations<R: std::io::BufRead>(elem: XmlElement<'_, R>) -> Result<Transformations> {
     let (hflip, vflip, rotate, prefer_untransformed) = get_attrs!(
         for v in (elem.attrs) {
             Some("hflip") => hflip = v == "1",
@@ -736,9 +745,8 @@ fn parse_transformations<R: std::io::BufRead>(
 }
 
 /// Parse the optional <tileoffset x=... y=.../> tag.
-fn parse_tileoffset<R: std::io::BufRead>(
-    elem: crate::util::XmlElement<'_, R>,
-) -> Result<(i32, i32)> {
+#[cfg(feature = "xml")]
+fn parse_tileoffset<R: std::io::BufRead>(elem: XmlElement<'_, R>) -> Result<(i32, i32)> {
     let offset = get_attrs!(
         for v in (elem.attrs) {
             "x" => offset_x ?= v.parse::<i32>(),

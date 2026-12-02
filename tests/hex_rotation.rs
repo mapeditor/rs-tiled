@@ -1,3 +1,5 @@
+#![cfg(any(feature = "xml", feature = "json"))]
+
 use std::{io, path::Path};
 
 use tiled::{Loader, Map};
@@ -20,6 +22,7 @@ fn check_hex_rotation(map: Map) {
     assert!(tile.get_tile().is_some());
 }
 
+#[cfg(feature = "xml")]
 #[test]
 fn tmx_hex_rotation() {
     // Layer GIDs are 2 and 0x10000002. The object uses 0x30000002 (60 + 120 degrees).

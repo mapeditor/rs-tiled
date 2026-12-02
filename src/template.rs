@@ -1,14 +1,17 @@
+#[cfg(feature = "xml")]
 use std::io::BufReader;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+#[cfg(feature = "xml")]
 use quick_xml::Reader;
 
+#[cfg(feature = "xml")]
 use crate::{
-    EmbeddedParseResultType, Error, MapTilesetGid, ObjectData, ResourceCache, ResourceReader,
-    Result, Tileset,
-    util::{XmlElement, parse_root_element, parse_tag},
+    EmbeddedParseResultType, MapTilesetGid,
+    parse::xml::util::{XmlElement, parse_root_element, parse_tag},
 };
+use crate::{Error, ObjectData, ResourceCache, ResourceReader, Result, Tileset};
 
 /// A template, consisting of an object and a tileset
 ///
@@ -43,13 +46,26 @@ impl Template {
         reader: &mut impl ResourceReader,
         cache: &mut impl ResourceCache,
     ) -> Result<Arc<Template>> {
+        #[cfg(not(any(feature = "json", feature = "xml")))]
+        let _ = (reader, cache);
         if crate::parse::is_json(path, "tj") {
             #[cfg(feature = "json")]
             return crate::parse::json::parse_template(path, reader, cache);
             #[cfg(not(feature = "json"))]
             return Err(Error::JsonFeatureDisabled);
         }
-        // Open the template file
+        #[cfg(feature = "xml")]
+        return Self::parse_xml(path, reader, cache);
+        #[cfg(not(feature = "xml"))]
+        Err(Error::XmlFeatureDisabled)
+    }
+
+    #[cfg(feature = "xml")]
+    fn parse_xml(
+        path: &Path,
+        reader: &mut impl ResourceReader,
+        cache: &mut impl ResourceCache,
+    ) -> Result<Arc<Template>> {
         let file = reader
             .read_from(path)
             .map_err(|err| Error::ResourceLoadingError {
@@ -63,6 +79,7 @@ impl Template {
         })
     }
 
+    #[cfg(feature = "xml")]
     fn parse_external_template<R: std::io::BufRead>(
         elem: XmlElement<'_, R>,
         template_path: &Path,

@@ -21,6 +21,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `TileLayer::tiles_in` for bounded, row-ordered queries. (#372)
 
 ### Changed
+- XML loading and the `quick-xml` dependency now require the default `xml`
+  feature. If you use `default-features = false`, enable `xml` explicitly
+  to keep loading TMX maps, TSX tilesets and TX templates.
 - Zstandard compression support is now opt-in. Enable the `zstd` Cargo feature
   to keep loading Zstandard-compressed maps.
 - Sped up parsing of polygon and polyline points in TMX maps. (#376)
