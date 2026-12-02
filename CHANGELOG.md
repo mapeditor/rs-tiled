@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Removed
+- Removed the `wasm` Cargo feature. Drop it from your dependency declaration.
+  If you disable default features and need Zstandard compression, enable `zstd` instead.
+
 ## [0.16.1]
 ### Added
 - Exposed the TMX layer lock flag as `LayerData::locked`.
