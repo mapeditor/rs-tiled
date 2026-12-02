@@ -8,6 +8,8 @@ use crate::{
 mod finite;
 mod infinite;
 mod util;
+#[cfg(feature = "json")]
+pub(crate) use util::decode_text;
 
 pub use finite::*;
 pub use infinite::*;
