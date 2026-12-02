@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   available through the optional `json` feature. Use `Loader::load_json_map`
   or `Loader::load_json_tileset` to read JSON regardless of the extension. (#108)
 
+### Removed
+- Removed the `wasm` Cargo feature. Drop it from your dependency declaration.
+  If you disable default features and need Zstandard compression, enable `zstd` instead.
+
 ## [0.16.1]
 ### Added
 - Exposed the TMX layer lock flag as `LayerData::locked`.
