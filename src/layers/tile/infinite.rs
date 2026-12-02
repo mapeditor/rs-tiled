@@ -1,11 +1,17 @@
 use std::collections::HashMap;
 
 use crate::{
-    Error, LayerTile, LayerTileData, MapTilesetGid, Result,
-    util::{floor_div, get_attrs, map_wrapper, parse_tag},
+    Error, LayerTile, LayerTileData, Result,
+    util::{floor_div, map_wrapper},
 };
 
+#[cfg(feature = "xml")]
 use super::util::parse_data_line;
+#[cfg(feature = "xml")]
+use crate::{
+    MapTilesetGid,
+    parse::xml::util::{XmlElement, get_attrs, parse_tag},
+};
 
 /// The raw data of a [`InfiniteTileLayer`]. Does not include a reference to its parent [`Map`](crate::Map).
 #[derive(PartialEq, Clone, Default)]
@@ -20,8 +26,9 @@ impl std::fmt::Debug for InfiniteTileLayerData {
 }
 
 impl InfiniteTileLayerData {
+    #[cfg(feature = "xml")]
     pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         tilesets: &[MapTilesetGid],
     ) -> Result<Self> {
         let (e, c) = get_attrs!(
@@ -192,8 +199,9 @@ pub(crate) struct InternalChunk {
 }
 
 impl InternalChunk {
+    #[cfg(feature = "xml")]
     pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         encoding: Option<String>,
         compression: Option<String>,
         tilesets: &[MapTilesetGid],
@@ -277,6 +285,8 @@ impl<'map> InfiniteTileLayer<'map> {
     ///
     /// ## Example
     /// ```
+    /// # #[cfg(feature = "xml")]
+    /// # {
     /// # use tiled::{Loader, LayerType, TileLayer};
     /// use tiled::ChunkData;
     ///
@@ -301,6 +311,7 @@ impl<'map> InfiniteTileLayer<'map> {
     /// }
     /// # } else {
     /// #     panic!("It is wrongly recognised as a finite map");
+    /// # }
     /// # }
     /// ```
     #[inline]

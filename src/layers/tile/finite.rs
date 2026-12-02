@@ -1,8 +1,11 @@
+use crate::{LayerTile, LayerTileData, util::map_wrapper};
+#[cfg(feature = "xml")]
 use crate::{
-    LayerTile, LayerTileData, MapTilesetGid, Result,
-    util::{get_attrs, map_wrapper},
+    MapTilesetGid, Result,
+    parse::xml::util::{XmlElement, get_attrs},
 };
 
+#[cfg(feature = "xml")]
 use super::util::parse_data_line;
 
 /// The raw data of a [`FiniteTileLayer`]. Does not include a reference to its parent [`Map`](crate::Map).
@@ -36,8 +39,9 @@ impl FiniteTileLayerData {
         self.height
     }
 
+    #[cfg(feature = "xml")]
     pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         width: u32,
         height: u32,
         tilesets: &[MapTilesetGid],
