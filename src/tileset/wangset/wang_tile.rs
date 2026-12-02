@@ -1,9 +1,10 @@
 use std::str::FromStr;
 
+use crate::Error;
+#[cfg(feature = "xml")]
 use crate::{
     Result, TileId,
-    error::Error,
-    util::{get_attrs, parse_tag},
+    parse::xml::util::{XmlElement, get_attrs, parse_tag},
 };
 
 /// The Wang ID, stored as an array of 8 u8 values.
@@ -41,11 +42,10 @@ pub struct WangTile {
     pub wang_id: WangId,
 }
 
+#[cfg(feature = "xml")]
 impl WangTile {
     /// Reads data from XML parser to create a WangTile.
-    pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
-    ) -> Result<(TileId, WangTile)> {
+    pub(crate) fn new<R: std::io::BufRead>(elem: XmlElement<'_, R>) -> Result<(TileId, WangTile)> {
         // Get common data
         let (tile_id, wang_id) = get_attrs!(
             for v in (elem.attrs) {

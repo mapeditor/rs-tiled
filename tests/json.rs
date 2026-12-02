@@ -1,5 +1,18 @@
 use tiled::Loader;
 
+#[cfg(not(feature = "xml"))]
+#[test]
+fn xml_requires_feature() {
+    assert!(matches!(
+        Loader::new().load_map("map.tmx"),
+        Err(tiled::Error::XmlFeatureDisabled)
+    ));
+    assert!(matches!(
+        Loader::new().load_tileset("tiles.tsx"),
+        Err(tiled::Error::XmlFeatureDisabled)
+    ));
+}
+
 #[cfg(not(feature = "json"))]
 #[test]
 fn json_requires_feature() {
@@ -15,7 +28,9 @@ fn json_requires_feature() {
 
 #[cfg(feature = "json")]
 mod json {
-    use std::{io, path::Path, sync::Arc};
+    #[cfg(feature = "xml")]
+    use std::sync::Arc;
+    use std::{io, path::Path};
 
     use super::Loader;
     use tiled::{Error, ObjectShape, PropertyValue::*};
@@ -24,18 +39,18 @@ mod json {
     fn explicit_json_loaders_accept_extensionless_paths() {
         let mut loader = Loader::with_reader(|path: &Path| -> io::Result<&[u8]> {
             Ok(match path.to_str().unwrap() {
-                "map" => include_bytes!("../assets/tiled_oblique.tmj"),
-                "tilesheet.tsx" => include_bytes!("../assets/tilesheet.tsx"),
+                "map" => br#"{"version":"1.10","orientation":"orthogonal","width":1,"height":1,"tilewidth":16,"tileheight":16,"layers":[]}"#,
                 "tileset" => include_bytes!("../assets/tilesheet_wangsets.tsj"),
                 _ => return Err(io::ErrorKind::NotFound.into()),
             })
         });
         let map = loader.load_json_map("map").unwrap();
-        assert_eq!(map.tilesets()[0].name, "tilesheet");
+        assert_eq!(map.tile_width, 16);
         let tileset = loader.load_json_tileset("tileset").unwrap();
         assert_eq!(tileset.name, "tilesheet_wangsets");
     }
 
+    #[cfg(feature = "xml")]
     #[test]
     fn tiled_exports_match_xml() {
         let mut loader = Loader::new();
@@ -147,6 +162,28 @@ mod json {
         assert_eq!(map.tilesets()[0].tilecount, 1);
     }
 
+    #[cfg(not(feature = "xml"))]
+    #[test]
+    fn json_map_rejects_xml_dependencies() {
+        for field in [
+            r#""layers":[],"tilesets":[{"firstgid":1,"source":"tiles.tsx"}]"#,
+            r#""layers":[{"type":"objectgroup","objects":[{"template":"enemy.tx"}]}]"#,
+        ] {
+            let map = format!(
+                r#"{{"version":"1.10","orientation":"orthogonal","width":1,"height":1,"tilewidth":16,"tileheight":16,{field}}}"#
+            );
+            let mut loader = Loader::with_reader(|path: &Path| {
+                assert_eq!(path, Path::new("map.tmj"));
+                Ok::<_, io::Error>(map.as_bytes())
+            });
+            assert!(matches!(
+                loader.load_map("map.tmj"),
+                Err(Error::XmlFeatureDisabled)
+            ));
+        }
+    }
+
+    #[cfg(feature = "xml")]
     #[test]
     fn xml_map_can_reference_json_tileset() {
         let mut loader = Loader::with_reader(|path: &Path| -> io::Result<&[u8]> {

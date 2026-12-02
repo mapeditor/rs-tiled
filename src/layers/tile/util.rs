@@ -2,14 +2,18 @@ use std::io::Read;
 
 use base64::Engine;
 
+#[cfg(feature = "xml")]
 use crate::{
-    CsvDecodingError, Error, LayerTileData, MapTilesetGid, Result, util::read_text_or_cdata,
+    CsvDecodingError,
+    parse::xml::util::{XmlElement, read_text_or_cdata},
 };
+use crate::{Error, LayerTileData, MapTilesetGid, Result};
 
+#[cfg(feature = "xml")]
 pub(crate) fn parse_data_line<R: std::io::BufRead>(
     encoding: Option<String>,
     compression: Option<String>,
-    elem: crate::util::XmlElement<'_, R>,
+    elem: XmlElement<'_, R>,
     tilesets: &[MapTilesetGid],
 ) -> Result<Vec<Option<LayerTileData>>> {
     read_text_or_cdata(elem, |text| {
@@ -24,6 +28,7 @@ pub(crate) fn decode_text(
     tilesets: &[MapTilesetGid],
 ) -> Result<Vec<Option<LayerTileData>>> {
     match (encoding, compression) {
+        #[cfg(feature = "xml")]
         (Some("csv"), None) => decode_csv(text, tilesets),
 
         (Some("base64"), None) => parse_base64(text).and_then(|v| convert_to_tiles(&v, tilesets)),
@@ -64,6 +69,7 @@ fn process_decoder(decoder: std::io::Result<impl Read>) -> Result<Vec<u8>> {
         .map_err(Error::DecompressingError)
 }
 
+#[cfg(feature = "xml")]
 fn decode_csv(text: &str, tilesets: &[MapTilesetGid]) -> Result<Vec<Option<LayerTileData>>> {
     let mut tiles = Vec::new();
     // The single-element array benchmarks faster for short tile IDs
