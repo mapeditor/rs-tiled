@@ -167,6 +167,11 @@ pub enum ObjectShape {
 /// The horizontal alignment of an [`ObjectShape::Text`].
 #[derive(Debug, PartialEq, Clone, Copy, Default)]
 #[allow(missing_docs)]
+#[cfg_attr(
+    feature = "json",
+    derive(serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
 pub enum HorizontalAlignment {
     #[default]
     Left,
@@ -178,6 +183,11 @@ pub enum HorizontalAlignment {
 /// The vertical alignment of an [`ObjectShape::Text`].
 #[derive(Debug, PartialEq, Clone, Copy, Default)]
 #[allow(missing_docs)]
+#[cfg_attr(
+    feature = "json",
+    derive(serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
 pub enum VerticalAlignment {
     #[default]
     Top,
@@ -344,11 +354,16 @@ impl ObjectData {
     }
 }
 
+#[cfg_attr(feature = "json", derive(serde::Deserialize))]
 pub(crate) struct ObjectAttributes {
+    #[cfg_attr(feature = "json", serde(default))]
     pub id: u32,
+    #[cfg_attr(feature = "json", serde(default))]
     pub x: f32,
+    #[cfg_attr(feature = "json", serde(default))]
     pub y: f32,
     pub name: Option<String>,
+    #[cfg_attr(feature = "json", serde(rename = "type", alias = "class"))]
     pub user_type: Option<String>,
     pub width: Option<f32>,
     pub height: Option<f32>,

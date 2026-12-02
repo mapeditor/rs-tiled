@@ -59,7 +59,7 @@ impl std::fmt::Display for DrawOrder {
 /// Raw data referring to a map object layer or tile collision data.
 #[derive(Debug, PartialEq, Clone)]
 pub struct ObjectLayerData {
-    objects: Vec<ObjectData>,
+    pub(crate) objects: Vec<ObjectData>,
     /// The color used in the editor to display objects in this layer.
     pub colour: Option<Color>,
     /// The order in which the objects in this layer are drawn.
