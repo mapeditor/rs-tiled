@@ -25,6 +25,19 @@ pub struct Template {
 }
 
 impl Template {
+    pub(crate) fn load(
+        path: &Path,
+        reader: &mut impl ResourceReader,
+        cache: &mut impl ResourceCache,
+    ) -> Result<Arc<Self>> {
+        if let Some(template) = cache.get_template(path) {
+            return Ok(template);
+        }
+        let template = Self::parse_template(path, reader, cache)?;
+        cache.insert_template(path, template.clone());
+        Ok(template)
+    }
+
     pub(crate) fn parse_template(
         path: &Path,
         reader: &mut impl ResourceReader,
@@ -63,13 +76,7 @@ impl Template {
                 let res = Tileset::parse_xml_in_map(elem, template_path, reader, cache)?;
                 match res.result_type {
                     EmbeddedParseResultType::ExternalReference { tileset_path } => {
-                        tileset = Some(if let Some(ts) = cache.get_tileset(&tileset_path) {
-                            ts
-                        } else {
-                            let tileset = Arc::new(crate::parse::xml::parse_tileset(&tileset_path, reader, cache)?);
-                            cache.insert_tileset(tileset_path.clone(), tileset.clone());
-                            tileset
-                        });
+                        tileset = Some(crate::parse::external_tileset(&tileset_path, reader, cache)?);
                     }
                     EmbeddedParseResultType::Embedded { tileset: embedded_tileset } => {
                         tileset = Some(Arc::new(*embedded_tileset));
