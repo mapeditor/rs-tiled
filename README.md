@@ -1,6 +1,6 @@
 # rs-tiled
 ```toml
-tiled = "0.16.0"
+tiled = "0.16.1"
 ```
 
 [![Rust](https://github.com/mapeditor/rs-tiled/actions/workflows/rust.yml/badge.svg)](https://github.com/mapeditor/rs-tiled/actions/workflows/rust.yml)

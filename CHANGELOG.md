@@ -5,10 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.16.1]
 ### Added
 - Exposed the TMX layer lock flag as `LayerData::locked`.
 - Added support for loading tilesets that omit the `tilecount` attribute. (#359)
+
+### Changed
+- Sped up tile access (#356), CSV decoding (#357), infinite layer loading
+  (#358), and spritesheet loading with shared default tile metadata (#359).
 
 ## [0.16.0]
 ### Added
