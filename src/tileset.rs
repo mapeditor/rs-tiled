@@ -329,98 +329,31 @@ impl Tileset {
         reader: &mut impl ResourceReader,
         cache: &mut impl ResourceCache,
     ) -> Result<EmbeddedParseResult> {
-        let attrs = elem.attrs.clone();
-        Tileset::parse_xml_embedded(elem, attrs.clone(), path, reader, cache).or_else(|err| {
-            if matches!(err, Error::MalformedAttributes(_)) {
-                Tileset::parse_xml_reference(attrs, path)
-            } else {
-                Err(err)
-            }
-        })
-    }
-
-    fn parse_xml_embedded<'a, R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'a, R>,
-        attrs: quick_xml::events::BytesStart<'a>,
-        path: &Path, // Template or Map file
-        reader: &mut impl ResourceReader,
-        cache: &mut impl ResourceCache,
-    ) -> Result<EmbeddedParseResult> {
-        let (
-            (spacing, margin, columns, name, user_type, user_class),
-            (tile_render_size, fill_mode, object_alignment),
-            (tilecount, first_gid, tile_width, tile_height),
-        ) = get_attrs!(
-           for v in (attrs) {
-            Some("spacing") => spacing ?= v.parse(),
-            Some("margin") => margin ?= v.parse(),
-            Some("columns") => columns ?= v.parse(),
-            Some("name") => name = v.to_string(),
-            Some("type") => user_type ?= v.parse(),
-            Some("class") => user_class ?= v.parse(),
-            Some("tilerendersize") => tile_render_size ?= v.parse::<TileRenderSize>(),
-            Some("fillmode") => fill_mode ?= v.parse::<FillMode>(),
-            Some("objectalignment") => object_alignment ?= v.parse::<ObjectAlignment>(),
-
-            "tilecount" => tilecount ?= v.parse::<u32>(),
-            "firstgid" => first_gid ?= v.parse::<u32>().map(Gid),
-            "tilewidth" => tile_width ?= v.parse::<u32>(),
-            "tileheight" => tile_height ?= v.parse::<u32>(),
-           }
-           ((spacing, margin, columns, name, user_type, user_class), (tile_render_size, fill_mode, object_alignment), (tilecount, first_gid, tile_width, tile_height))
-        );
-
-        let root_path = path.parent().ok_or(Error::PathIsNotFile)?.to_owned();
-
-        Self::finish_parsing_xml(
-            elem,
-            path.to_owned(),
-            TilesetProperties {
-                spacing,
-                margin,
-                name: name.unwrap_or_default(),
-                user_type: user_type.or(user_class).unwrap_or_default(),
-                root_path,
-                columns,
-                tilecount,
-                tile_height,
-                tile_width,
-                tile_render_size,
-                fill_mode,
-                object_alignment,
-            },
-            reader,
-            cache,
-        )
-        .map(|tileset| EmbeddedParseResult {
-            first_gid,
-            result_type: EmbeddedParseResultType::Embedded {
-                tileset: Box::new(tileset),
-            },
-        })
-    }
-
-    fn parse_xml_reference<'a>(
-        attrs: quick_xml::events::BytesStart<'a>,
-        map_path: &Path,
-    ) -> Result<EmbeddedParseResult> {
         let (first_gid, source) = get_attrs!(
-            for v in (attrs) {
+            for v in (elem.attrs) {
                 "firstgid" => first_gid ?= v.parse::<u32>().map(Gid),
-                "source" => source = v.to_string(),
+                Some("source") => source = v.to_string(),
             }
             (first_gid, source)
         );
 
-        let tileset_path = map_path.parent().ok_or(Error::PathIsNotFile)?.join(source);
-
+        let result_type = if let Some(source) = source {
+            let tileset_path = path.parent().ok_or(Error::PathIsNotFile)?.join(source);
+            parse_tag!(elem, {});
+            EmbeddedParseResultType::ExternalReference { tileset_path }
+        } else {
+            let tileset = Self::parse_xml(elem, path, reader, cache)?;
+            EmbeddedParseResultType::Embedded {
+                tileset: Box::new(tileset),
+            }
+        };
         Ok(EmbeddedParseResult {
             first_gid,
-            result_type: EmbeddedParseResultType::ExternalReference { tileset_path },
+            result_type,
         })
     }
 
-    pub(crate) fn parse_external_tileset<R: std::io::BufRead>(
+    pub(crate) fn parse_xml<R: std::io::BufRead>(
         elem: crate::util::XmlElement<'_, R>,
         path: &Path,
         reader: &mut impl ResourceReader,

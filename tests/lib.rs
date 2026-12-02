@@ -913,3 +913,18 @@ fn test_text_object() {
         _ => panic!(),
     };
 }
+
+#[test]
+fn embedded_tileset_preserves_image_attribute_errors() {
+    let map = br#"<map version="1.0" orientation="orthogonal" width="1" height="1" tilewidth="32" tileheight="32">
+        <tileset firstgid="1" tilewidth="32" tileheight="32" tilecount="1">
+            <image source="sheet.png"/>
+        </tileset>
+    </map>"#;
+    let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&map[..]));
+    let error = loader.load_tmx_map("missing-size.tmx").unwrap_err();
+    assert!(
+        matches!(error, tiled::Error::MalformedAttributes(ref message) if message == "Missing attribute: width"),
+        "{error}"
+    );
+}
