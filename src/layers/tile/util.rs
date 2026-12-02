@@ -1,4 +1,4 @@
-use std::{convert::TryInto, io::Read};
+use std::io::Read;
 
 use base64::Engine;
 
@@ -26,17 +26,17 @@ pub(crate) fn decode_text(
     match (encoding, compression) {
         (Some("csv"), None) => decode_csv(text, tilesets),
 
-        (Some("base64"), None) => parse_base64(text).map(|v| convert_to_tiles(&v, tilesets)),
+        (Some("base64"), None) => parse_base64(text).and_then(|v| convert_to_tiles(&v, tilesets)),
         (Some("base64"), Some("zlib")) => parse_base64(text)
             .and_then(|data| process_decoder(Ok(flate2::bufread::ZlibDecoder::new(&data[..]))))
-            .map(|v| convert_to_tiles(&v, tilesets)),
+            .and_then(|v| convert_to_tiles(&v, tilesets)),
         (Some("base64"), Some("gzip")) => parse_base64(text)
             .and_then(|data| process_decoder(Ok(flate2::bufread::GzDecoder::new(&data[..]))))
-            .map(|v| convert_to_tiles(&v, tilesets)),
+            .and_then(|v| convert_to_tiles(&v, tilesets)),
         #[cfg(feature = "zstd")]
         (Some("base64"), Some("zstd")) => parse_base64(text)
             .and_then(|data| process_decoder(zstd::stream::read::Decoder::with_buffer(&data[..])))
-            .map(|v| convert_to_tiles(&v, tilesets)),
+            .and_then(|v| convert_to_tiles(&v, tilesets)),
 
         _ => Err(Error::InvalidEncodingFormat {
             encoding: encoding.map(str::to_owned),
@@ -81,11 +81,13 @@ fn decode_csv(text: &str, tilesets: &[MapTilesetGid]) -> Result<Vec<Option<Layer
     Ok(tiles)
 }
 
-fn convert_to_tiles(data: &[u8], tilesets: &[MapTilesetGid]) -> Vec<Option<LayerTileData>> {
-    data.chunks_exact(4)
-        .map(|chunk| {
-            let bits = u32::from_le_bytes(chunk.try_into().unwrap());
-            LayerTileData::from_bits(bits, tilesets)
-        })
-        .collect()
+fn convert_to_tiles(data: &[u8], tilesets: &[MapTilesetGid]) -> Result<Vec<Option<LayerTileData>>> {
+    let (chunks, remainder) = data.as_chunks::<4>();
+    if !remainder.is_empty() {
+        return Err(Error::InvalidTileFound);
+    }
+    Ok(chunks
+        .iter()
+        .map(|chunk| LayerTileData::from_bits(u32::from_le_bytes(*chunk), tilesets))
+        .collect())
 }

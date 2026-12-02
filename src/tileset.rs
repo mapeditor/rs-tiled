@@ -93,6 +93,7 @@ pub struct Tileset {
 /// The transformations that can be applied to the tiles of a tileset, for example when used by
 /// Wang sets.
 #[derive(Debug, Default, PartialEq, Eq, Copy, Clone)]
+#[cfg_attr(feature = "json", derive(serde::Deserialize), serde(default))]
 pub struct Transformations {
     /// Whether the tiles in this tileset can be flipped horizontally.
     pub hflip: bool,
@@ -102,6 +103,7 @@ pub struct Transformations {
     pub rotate: bool,
     /// Whether untransformed tiles remain preferred, otherwise transformed tiles are used to
     /// produce more variations.
+    #[cfg_attr(feature = "json", serde(rename = "preferuntransformed"))]
     pub prefer_untransformed: bool,
 }
 
@@ -294,17 +296,25 @@ pub(crate) struct EmbeddedParseResult {
 }
 
 /// Internal structure for holding mid-parse information.
+#[cfg_attr(feature = "json", derive(serde::Deserialize))]
 pub(crate) struct TilesetProperties {
     pub spacing: Option<u32>,
     pub margin: Option<u32>,
     pub tilecount: Option<u32>,
     pub columns: Option<u32>,
+    #[cfg_attr(feature = "json", serde(default))]
     pub name: String,
+    #[cfg_attr(feature = "json", serde(default, rename = "class"))]
     pub user_type: String,
+    #[cfg_attr(feature = "json", serde(rename = "tilewidth"))]
     pub tile_width: u32,
+    #[cfg_attr(feature = "json", serde(rename = "tileheight"))]
     pub tile_height: u32,
+    #[cfg_attr(feature = "json", serde(rename = "tilerendersize"))]
     pub tile_render_size: Option<TileRenderSize>,
+    #[cfg_attr(feature = "json", serde(rename = "fillmode"))]
     pub fill_mode: Option<FillMode>,
+    #[cfg_attr(feature = "json", serde(rename = "objectalignment"))]
     pub object_alignment: Option<ObjectAlignment>,
 }
 

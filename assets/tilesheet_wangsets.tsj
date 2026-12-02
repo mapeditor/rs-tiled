@@ -1,0 +1,429 @@
+{ "columns":14,
+ "image":"tilesheet.png",
+ "imageheight":192,
+ "imagewidth":448,
+ "margin":0,
+ "name":"tilesheet_wangsets",
+ "spacing":0,
+ "tilecount":84,
+ "tiledversion":"1.12.2",
+ "tileheight":32,
+ "tilewidth":32,
+ "transformations":
+    {
+     "hflip":true,
+     "preferuntransformed":true,
+     "rotate":false,
+     "vflip":true
+    },
+ "type":"tileset",
+ "version":"1.10",
+ "wangsets":[
+        {
+         "class":"VoidSet",
+         "colors":[
+                {
+                 "class":"VoidColor",
+                 "color":"#ff0000",
+                 "name":"",
+                 "probability":1,
+                 "tile":-1
+                }],
+         "name":"Void",
+         "tile":-1,
+         "type":"mixed",
+         "wangtiles":[
+                {
+                 "tileid":0,
+                 "wangid":[1, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":1,
+                 "wangid":[0, 0, 0, 1, 1, 1, 0, 0]
+                },
+                {
+                 "tileid":14,
+                 "wangid":[0, 0, 0, 0, 0, 1, 1, 1]
+                },
+                {
+                 "tileid":15,
+                 "wangid":[0, 1, 1, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":16,
+                 "wangid":[1, 1, 1, 1, 1, 1, 1, 1]
+                },
+                {
+                 "tileid":17,
+                 "wangid":[1, 1, 1, 1, 1, 1, 1, 1]
+                },
+                {
+                 "tileid":28,
+                 "wangid":[1, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":29,
+                 "wangid":[1, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":56,
+                 "wangid":[1, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":57,
+                 "wangid":[0, 0, 0, 1, 1, 1, 0, 0]
+                },
+                {
+                 "tileid":70,
+                 "wangid":[0, 0, 0, 0, 0, 1, 1, 1]
+                },
+                {
+                 "tileid":71,
+                 "wangid":[0, 1, 1, 1, 0, 0, 0, 0]
+                }]
+        },
+        {
+         "colors":[
+                {
+                 "color":"#00ff00",
+                 "name":"Light",
+                 "probability":1,
+                 "tile":-1
+                },
+                {
+                 "color":"#006f00",
+                 "name":"Dark",
+                 "probability":1,
+                 "tile":-1
+                }],
+         "name":"Wall",
+         "tile":-1,
+         "type":"mixed",
+         "wangtiles":[
+                {
+                 "tileid":4,
+                 "wangid":[2, 2, 2, 2, 2, 2, 2, 2]
+                },
+                {
+                 "tileid":5,
+                 "wangid":[2, 2, 0, 0, 0, 2, 2, 2]
+                },
+                {
+                 "tileid":6,
+                 "wangid":[2, 2, 0, 0, 0, 0, 0, 2]
+                },
+                {
+                 "tileid":7,
+                 "wangid":[2, 2, 2, 2, 0, 0, 0, 2]
+                },
+                {
+                 "tileid":8,
+                 "wangid":[0, 0, 0, 2, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":9,
+                 "wangid":[0, 0, 0, 0, 0, 2, 0, 0]
+                },
+                {
+                 "tileid":10,
+                 "wangid":[2, 2, 0, 2, 0, 2, 2, 2]
+                },
+                {
+                 "tileid":11,
+                 "wangid":[2, 2, 2, 2, 0, 2, 0, 2]
+                },
+                {
+                 "tileid":12,
+                 "wangid":[2, 2, 0, 2, 0, 2, 0, 2]
+                },
+                {
+                 "tileid":13,
+                 "wangid":[0, 2, 2, 2, 0, 2, 0, 2]
+                },
+                {
+                 "tileid":19,
+                 "wangid":[0, 0, 0, 0, 0, 2, 2, 2]
+                },
+                {
+                 "tileid":21,
+                 "wangid":[0, 2, 2, 2, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":22,
+                 "wangid":[0, 2, 2, 0, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":23,
+                 "wangid":[0, 0, 0, 0, 0, 0, 0, 2]
+                },
+                {
+                 "tileid":24,
+                 "wangid":[0, 2, 0, 2, 2, 2, 2, 2]
+                },
+                {
+                 "tileid":25,
+                 "wangid":[0, 2, 2, 2, 2, 2, 0, 2]
+                },
+                {
+                 "tileid":26,
+                 "wangid":[0, 2, 0, 2, 0, 2, 2, 2]
+                },
+                {
+                 "tileid":27,
+                 "wangid":[0, 2, 0, 2, 2, 2, 0, 2]
+                },
+                {
+                 "tileid":31,
+                 "wangid":[0, 0, 2, 2, 2, 2, 2, 0]
+                },
+                {
+                 "tileid":33,
+                 "wangid":[0, 0, 0, 2, 2, 2, 2, 2]
+                },
+                {
+                 "tileid":34,
+                 "wangid":[0, 0, 0, 2, 2, 2, 0, 0]
+                },
+                {
+                 "tileid":35,
+                 "wangid":[0, 2, 2, 2, 1, 2, 0, 0]
+                },
+                {
+                 "tileid":36,
+                 "wangid":[0, 0, 0, 2, 0, 2, 0, 0]
+                },
+                {
+                 "tileid":37,
+                 "wangid":[0, 0, 0, 0, 0, 2, 0, 2]
+                },
+                {
+                 "tileid":38,
+                 "wangid":[0, 2, 0, 0, 0, 0, 0, 2]
+                },
+                {
+                 "tileid":39,
+                 "wangid":[0, 2, 0, 2, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":40,
+                 "wangid":[1, 1, 0, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":41,
+                 "wangid":[0, 1, 1, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":45,
+                 "wangid":[2, 2, 2, 2, 2, 2, 2, 2]
+                },
+                {
+                 "tileid":46,
+                 "wangid":[1, 1, 1, 1, 1, 1, 1, 1]
+                },
+                {
+                 "tileid":47,
+                 "wangid":[1, 1, 0, 0, 0, 1, 1, 1]
+                },
+                {
+                 "tileid":48,
+                 "wangid":[1, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":49,
+                 "wangid":[1, 1, 1, 1, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":50,
+                 "wangid":[0, 0, 0, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":51,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":52,
+                 "wangid":[1, 1, 0, 1, 0, 1, 1, 1]
+                },
+                {
+                 "tileid":53,
+                 "wangid":[1, 1, 1, 1, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":54,
+                 "wangid":[0, 1, 0, 1, 0, 1, 1, 1]
+                },
+                {
+                 "tileid":55,
+                 "wangid":[0, 1, 0, 1, 1, 1, 0, 1]
+                },
+                {
+                 "tileid":59,
+                 "wangid":[0, 0, 1, 1, 1, 1, 1, 0]
+                },
+                {
+                 "tileid":61,
+                 "wangid":[0, 0, 0, 0, 0, 1, 1, 1]
+                },
+                {
+                 "tileid":63,
+                 "wangid":[0, 1, 1, 1, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":64,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":65,
+                 "wangid":[0, 0, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":66,
+                 "wangid":[0, 1, 0, 1, 1, 1, 1, 1]
+                },
+                {
+                 "tileid":67,
+                 "wangid":[0, 1, 1, 1, 1, 1, 0, 1]
+                },
+                {
+                 "tileid":73,
+                 "wangid":[1, 1, 2, 2, 2, 2, 2, 1]
+                },
+                {
+                 "tileid":75,
+                 "wangid":[0, 0, 0, 1, 1, 1, 1, 1]
+                },
+                {
+                 "tileid":76,
+                 "wangid":[0, 0, 0, 1, 1, 1, 0, 0]
+                },
+                {
+                 "tileid":77,
+                 "wangid":[0, 1, 1, 1, 1, 1, 0, 0]
+                },
+                {
+                 "tileid":78,
+                 "wangid":[0, 0, 0, 1, 0, 1, 0, 0]
+                },
+                {
+                 "tileid":79,
+                 "wangid":[0, 0, 0, 0, 0, 1, 0, 1]
+                },
+                {
+                 "tileid":80,
+                 "wangid":[0, 1, 0, 0, 0, 0, 0, 1]
+                },
+                {
+                 "tileid":81,
+                 "wangid":[0, 1, 0, 1, 0, 0, 0, 0]
+                }]
+        },
+        {
+         "colors":[
+                {
+                 "color":"#ff0000",
+                 "name":"",
+                 "probability":1,
+                 "properties":[
+                        {
+                         "name":"Damage",
+                         "type":"float",
+                         "value":0
+                        }],
+                 "tile":-1
+                },
+                {
+                 "color":"#00ff00",
+                 "name":"Trap",
+                 "probability":1,
+                 "properties":[
+                        {
+                         "name":"Damage",
+                         "type":"float",
+                         "value":32.1
+                        }],
+                 "tile":-1
+                }],
+         "name":"Floor",
+         "properties":[
+                {
+                 "name":"Movement Cost",
+                 "type":"int",
+                 "value":1
+                }],
+         "tile":-1,
+         "type":"mixed",
+         "wangtiles":[
+                {
+                 "tileid":5,
+                 "wangid":[0, 0, 1, 1, 1, 0, 0, 0]
+                },
+                {
+                 "tileid":6,
+                 "wangid":[0, 0, 1, 1, 1, 1, 1, 0]
+                },
+                {
+                 "tileid":7,
+                 "wangid":[0, 0, 0, 0, 1, 1, 1, 0]
+                },
+                {
+                 "tileid":19,
+                 "wangid":[1, 1, 1, 1, 1, 0, 0, 0]
+                },
+                {
+                 "tileid":20,
+                 "wangid":[1, 1, 1, 1, 1, 1, 1, 1]
+                },
+                {
+                 "tileid":21,
+                 "wangid":[1, 0, 0, 0, 1, 1, 1, 1]
+                },
+                {
+                 "tileid":33,
+                 "wangid":[1, 1, 1, 0, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":34,
+                 "wangid":[1, 1, 1, 0, 0, 0, 1, 1]
+                },
+                {
+                 "tileid":35,
+                 "wangid":[1, 0, 0, 0, 0, 0, 1, 1]
+                },
+                {
+                 "tileid":47,
+                 "wangid":[0, 0, 1, 1, 1, 0, 0, 0]
+                },
+                {
+                 "tileid":48,
+                 "wangid":[0, 0, 1, 1, 1, 1, 1, 0]
+                },
+                {
+                 "tileid":49,
+                 "wangid":[0, 0, 0, 0, 1, 1, 1, 0]
+                },
+                {
+                 "tileid":61,
+                 "wangid":[1, 1, 1, 1, 1, 0, 0, 0]
+                },
+                {
+                 "tileid":62,
+                 "wangid":[2, 2, 2, 2, 2, 2, 2, 2]
+                },
+                {
+                 "tileid":63,
+                 "wangid":[1, 0, 0, 0, 1, 1, 1, 1]
+                },
+                {
+                 "tileid":75,
+                 "wangid":[1, 1, 1, 0, 0, 0, 0, 0]
+                },
+                {
+                 "tileid":76,
+                 "wangid":[1, 1, 1, 0, 0, 0, 1, 1]
+                },
+                {
+                 "tileid":77,
+                 "wangid":[1, 0, 0, 0, 0, 0, 1, 1]
+                }]
+        }]
+}
