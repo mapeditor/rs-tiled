@@ -915,6 +915,29 @@ fn test_text_object() {
 }
 
 #[test]
+fn tilesets_without_tilecount_or_columns() {
+    let map = Loader::new()
+        .load_tmx_map("assets/legacy_tilesets.tmx")
+        .unwrap();
+    let sheet = &map.tilesets()[0];
+    assert_eq!((sheet.columns, sheet.tilecount), (3, 6));
+    assert!(sheet.get_tile(5).is_some());
+    assert!(sheet.get_tile(6).is_none());
+
+    let collection = &map.tilesets()[1];
+    assert_eq!((collection.columns, collection.tilecount), (0, 2));
+    assert!(collection.get_tile(1).is_none());
+    assert!(collection.get_tile(7).is_some());
+    let mut ids: Vec<_> = collection.tiles().map(|(id, _)| id).collect();
+    ids.sort_unstable();
+    assert_eq!(ids, [0, 7]);
+
+    let layer = as_finite(map.get_layer(0).unwrap().as_tile_layer().unwrap());
+    assert_eq!(layer.get_tile(0, 0).unwrap().id(), 5);
+    assert_eq!(layer.get_tile(1, 0).unwrap().id(), 7);
+}
+
+#[test]
 fn sheet_tiles_share_default_metadata() {
     let xml = br#"<tileset name="sheet" tilewidth="8" tileheight="8" tilecount="4">
         <image source="sheet.png" width="16" height="16"/>
@@ -974,6 +997,21 @@ fn sheet_equality_compares_logical_tiles() {
     let mut different_ids = sheet(3, r#"<tile id="4" probability="0"/>"#);
     different_ids.tilecount = 4;
     assert_ne!(implicit, different_ids);
+}
+
+#[test]
+fn embedded_tileset_reports_tilecount_overflow() {
+    let map = br#"<map version="1.0" orientation="orthogonal" width="1" height="1" tilewidth="1" tileheight="1">
+        <tileset firstgid="1" tilewidth="1" tileheight="1">
+            <image source="sheet.png" width="65536" height="65536"/>
+        </tileset>
+    </map>"#;
+    let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&map[..]));
+    let error = loader.load_tmx_map("overflow.tmx").unwrap_err();
+    assert!(
+        matches!(error, tiled::Error::MalformedAttributes(ref message) if message == "Tile count exceeds u32"),
+        "{error}"
+    );
 }
 
 #[test]

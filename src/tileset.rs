@@ -47,10 +47,11 @@ pub struct Tileset {
     pub margin: u32,
     /// The number of tiles in this tileset. Note that tile IDs don't always have a connection with
     /// the tile count, and as such there may be tiles with an ID bigger than the tile count.
+    /// When omitted, this is inferred from the sheet dimensions or the number of collection tiles.
     pub tilecount: u32,
     /// The number of tile columns in the tileset. Editable for image collection tilesets, otherwise
     /// calculated using [image](Self::image) width, [tile width](Self::tile_width),
-    /// [spacing](Self::spacing) and [margin](Self::margin).
+    /// [spacing](Self::spacing) and [margin](Self::margin). Defaults to zero for image collections.
     pub columns: u32,
     /// The x-offset to be used when drawing tiles of this tileset.
     pub offset_x: i32,
@@ -296,7 +297,7 @@ pub(crate) struct EmbeddedParseResult {
 struct TilesetProperties {
     spacing: Option<u32>,
     margin: Option<u32>,
-    tilecount: u32,
+    tilecount: Option<u32>,
     columns: Option<u32>,
     name: String,
     user_type: String,
@@ -467,7 +468,7 @@ impl Tileset {
                 Some("fillmode") => fill_mode ?= v.parse::<FillMode>(),
                 Some("objectalignment") => object_alignment ?= v.parse::<ObjectAlignment>(),
 
-                "tilecount" => tilecount ?= v.parse::<u32>(),
+                Some("tilecount") => tilecount ?= v.parse::<u32>(),
                 "tilewidth" => tile_width ?= v.parse::<u32>(),
                 "tileheight" => tile_height ?= v.parse::<u32>(),
             }
@@ -546,25 +547,37 @@ impl Tileset {
             },
         });
 
-        // A tileset is considered an image collection tileset if there is no image attribute (because its tiles do).
-        let is_image_collection_tileset = image.is_none();
-
-        if !is_image_collection_tileset {
+        let margin = prop.margin.unwrap_or(0);
+        let spacing = prop.spacing.unwrap_or(0);
+        let too_many_tiles = || Error::MalformedAttributes("Tile count exceeds u32".into());
+        let (columns, tilecount) = if let Some(image) = &image {
             if prop.tile_width == 0 || prop.tile_height == 0 {
                 return Err(Error::InvalidTileset(
                     InvalidTilesetError::InvalidTileDimensions,
                 ));
             }
-        }
 
-        let margin = prop.margin.unwrap_or(0);
-        let spacing = prop.spacing.unwrap_or(0);
-        let columns = prop
-            .columns
-            .map(Ok)
-            .unwrap_or_else(|| Self::calculate_columns(&image, prop.tile_width, margin, spacing))?;
-
-        let sheet_count = if image.is_some() { prop.tilecount } else { 0 };
+            // Use the same leading margin and inter-tile spacing on either axis.
+            let tiles_along = |pixels: i32, tile: u32| {
+                let available = i64::from(pixels) - i64::from(margin) + i64::from(spacing);
+                (available.max(0) / (i64::from(tile) + i64::from(spacing))) as u32
+            };
+            let image_columns = tiles_along(image.width, prop.tile_width);
+            let tilecount = match prop.tilecount {
+                Some(count) => count,
+                None => image_columns
+                    .checked_mul(tiles_along(image.height, prop.tile_height))
+                    .ok_or_else(too_many_tiles)?,
+            };
+            (prop.columns.unwrap_or(image_columns), tilecount)
+        } else {
+            let count = match prop.tilecount {
+                Some(count) => count,
+                None => u32::try_from(tiles.len()).map_err(|_| too_many_tiles())?,
+            };
+            (prop.columns.unwrap_or_default(), count)
+        };
+        let sheet_count = if image.is_some() { tilecount } else { 0 };
         let tiles = TilesetTiles::new(tiles, sheet_count)?;
 
         Ok(Tileset {
@@ -582,28 +595,12 @@ impl Tileset {
             fill_mode: prop.fill_mode.unwrap_or_default(),
             object_alignment: prop.object_alignment.unwrap_or_default(),
             transformations,
-            tilecount: prop.tilecount,
+            tilecount,
             image,
             tiles,
             wang_sets,
             properties,
         })
-    }
-
-    fn calculate_columns(
-        image: &Option<Image>,
-        tile_width: u32,
-        margin: u32,
-        spacing: u32,
-    ) -> Result<u32> {
-        image
-            .as_ref()
-            .map(|image| (image.width as u32 - margin + spacing) / (tile_width + spacing))
-            .ok_or_else(|| {
-                Error::MalformedAttributes(
-                    "No <image> nor columns attribute in <tileset>".to_string(),
-                )
-            })
     }
 }
 
