@@ -12,7 +12,8 @@ edition = "2024"
 include = ["src/**/*.rs", "README.md", "LICENSE", "CHANGELOG.md"]
 
 [features]
-default = ["zstd"]
+default = ["xml", "zstd"]
+xml = ["dep:quick-xml"]
 json = ["serde/derive", "serde_json"]
 wasm = ["zstd/wasm"]
 world = ["regex", "serde_json", "serde_regex", "serde/derive"]
@@ -26,28 +27,31 @@ path = "src/lib.rs"
 [[example]]
 name = "example"
 path = "examples/main.rs"
+required-features = ["xml"]
 
 [[example]]
 name = "sfml"
 path = "examples/sfml/main.rs"
-required-features = ["example-sfml"]
+required-features = ["example-sfml", "xml"]
 
 [[example]]
 name = "ggez"
 path = "examples/ggez/main.rs"
-required-features = ["example-ggez"]
+required-features = ["example-ggez", "xml"]
 
 [[bench]]
 name = "loading"
+required-features = ["xml"]
 harness = false
 
 [[bench]]
 name = "access"
+required-features = ["xml"]
 harness = false
 
 [dependencies]
 base64 = "0.22.1"
-quick-xml = "0.31.0"
+quick-xml = { version = "0.31.0", optional = true }
 zstd = { version = "0.13.1", optional = true, default-features = false }
 flate2 = "1.0.28"
 serde = { version = "1.0.216", optional = true }

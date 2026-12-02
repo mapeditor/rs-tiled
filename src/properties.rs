@@ -1,8 +1,9 @@
 use std::{collections::HashMap, str::FromStr};
 
+#[cfg(feature = "xml")]
 use crate::{
     error::{Error, Result},
-    util::{get_attrs, parse_tag, read_text_or_cdata},
+    parse::xml::util::{XmlElement, get_attrs, parse_tag, read_text_or_cdata},
 };
 
 /// Represents a RGBA color with 8-bit depth on each channel.
@@ -92,6 +93,7 @@ pub enum PropertyValue {
     },
 }
 
+#[cfg(feature = "xml")]
 impl PropertyValue {
     fn new(property_type: String, value: String) -> Result<PropertyValue> {
         // Check the property type against the value.
@@ -137,12 +139,11 @@ impl PropertyValue {
 /// A custom property container.
 pub type Properties = HashMap<String, PropertyValue>;
 
-pub(crate) fn parse_properties<R: std::io::BufRead>(
-    elem: crate::util::XmlElement<'_, R>,
-) -> Result<Properties> {
+#[cfg(feature = "xml")]
+pub(crate) fn parse_properties<R: std::io::BufRead>(elem: XmlElement<'_, R>) -> Result<Properties> {
     let mut p = HashMap::new();
     parse_tag!(elem, {
-        "property" => |elem: crate::util::XmlElement<'_, R>| {
+        "property" => |elem: XmlElement<'_, R>| {
             let (t, v_attr, k, p_t) = get_attrs!(
                 for attr in (elem.attrs) {
                     Some("type") => obj_type = attr.to_string(),
@@ -161,8 +162,9 @@ pub(crate) fn parse_properties<R: std::io::BufRead>(
 
 /// Parses the value of a `<property>` or list `<item>` element, given its `type`, `value` and
 /// `propertytype` attributes. Consumes the element's content.
+#[cfg(feature = "xml")]
 fn parse_property_value<R: std::io::BufRead>(
-    elem: crate::util::XmlElement<'_, R>,
+    elem: XmlElement<'_, R>,
     t: Option<String>,
     v_attr: Option<String>,
     p_t: Option<String>,
@@ -190,7 +192,7 @@ fn parse_property_value<R: std::io::BufRead>(
         // structured like a <property> element without a name.
         let mut items = Vec::new();
         parse_tag!(elem, {
-            "item" => |elem: crate::util::XmlElement<'_, R>| {
+            "item" => |elem: XmlElement<'_, R>| {
                 let (t, v_attr, p_t) = get_attrs!(
                     for attr in (elem.attrs) {
                         Some("type") => obj_type = attr.to_string(),

@@ -1,12 +1,17 @@
+#[cfg(feature = "xml")]
 use std::collections::HashMap;
 
+use crate::{Gid, Map, MapTilesetGid, Tile, TileId, Tileset, util::map_wrapper};
+#[cfg(feature = "xml")]
 use crate::{
-    Gid, Map, MapTilesetGid, Properties, Result, Tile, TileId, Tileset, parse_properties,
-    util::{get_attrs, map_wrapper, parse_tag},
+    Properties, Result,
+    parse::xml::util::{XmlElement, get_attrs, parse_tag},
+    parse_properties,
 };
 
 mod finite;
 mod infinite;
+#[cfg(any(feature = "xml", feature = "json"))]
 mod util;
 #[cfg(feature = "json")]
 pub(crate) use util::decode_text;
@@ -92,9 +97,10 @@ pub(crate) enum TileLayerData {
     Infinite(InfiniteTileLayerData),
 }
 
+#[cfg(feature = "xml")]
 impl TileLayerData {
     pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         infinite: bool,
         tilesets: &[MapTilesetGid],
     ) -> Result<(Self, Properties)> {
@@ -180,6 +186,8 @@ impl<'map> TileLayer<'map> {
     /// use tiled::LayerType;
     /// use tiled::Loader;
     ///
+    /// # #[cfg(not(feature = "xml"))] fn main() {}
+    /// # #[cfg(feature = "xml")]
     /// # fn main() {
     /// # let map = Loader::new()
     /// #     .load_tmx_map("assets/tiled_base64_zlib.tmx")
@@ -214,6 +222,8 @@ impl<'map> TileLayer<'map> {
     /// use tiled::LayerType;
     /// use tiled::Loader;
     ///
+    /// # #[cfg(not(feature = "xml"))] fn main() {}
+    /// # #[cfg(feature = "xml")]
     /// # fn main() {
     /// # let map = Loader::new()
     /// #     .load_tmx_map("assets/tiled_base64_zlib.tmx")
