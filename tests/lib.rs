@@ -915,6 +915,68 @@ fn test_text_object() {
 }
 
 #[test]
+fn sheet_tiles_share_default_metadata() {
+    let xml = br#"<tileset name="sheet" tilewidth="8" tileheight="8" tilecount="4">
+        <image source="sheet.png" width="16" height="16"/>
+        <tile id="1" class="override"/>
+        <tile id="9" class="extra"/>
+    </tileset>"#;
+    let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
+    let mut sheet = loader.load_tsx_tileset("sheet.tsx").unwrap();
+
+    assert!(std::ptr::eq(
+        &*sheet.get_tile(0).unwrap(),
+        &*sheet.get_tile(2).unwrap()
+    ));
+    assert_eq!(*sheet.get_tile(0).unwrap(), tiled::TileData::default());
+    assert_eq!(sheet.get_tile(1).unwrap().user_type, "override");
+    assert_eq!(sheet.get_tile(9).unwrap().user_type, "extra");
+    assert!(sheet.get_tile(4).is_none());
+
+    // Public metadata edits did not affect which tile IDs existed before.
+    sheet.tilecount = 0;
+    sheet.image = None;
+    let mut tiles = sheet.tiles();
+    assert_eq!(tiles.len(), 5);
+    let mut ids = Vec::new();
+    while let Some((id, tile)) = tiles.next() {
+        ids.push(id);
+        assert_eq!(tiles.len(), 5 - ids.len());
+        assert!(std::ptr::eq(&*tile, &*sheet.get_tile(id).unwrap()));
+    }
+    ids.sort_unstable();
+    assert_eq!(ids, [0, 1, 2, 3, 9]);
+}
+
+#[test]
+fn sheet_equality_compares_logical_tiles() {
+    fn sheet(count: u32, extra: &str) -> tiled::Tileset {
+        let xml = format!(
+            r#"<tileset name="sheet" tilewidth="8" tileheight="8" tilecount="{count}">
+                <image source="sheet.png" width="16" height="16"/>
+                {extra}
+            </tileset>"#
+        );
+        Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(xml.as_bytes()))
+            .load_tsx_tileset("sheet.tsx")
+            .unwrap()
+    }
+
+    let implicit = sheet(4, "");
+    let explicit = sheet(4, r#"<tile id="0" probability="0"/>"#);
+    assert_eq!(implicit, explicit);
+    assert_eq!(explicit, implicit);
+    assert_ne!(implicit, sheet(4, r#"<tile id="0" probability="1"/>"#));
+
+    let mut shorter = sheet(3, r#"<tile id="3" probability="0"/>"#);
+    shorter.tilecount = 4;
+    assert_eq!(implicit, shorter);
+    let mut different_ids = sheet(3, r#"<tile id="4" probability="0"/>"#);
+    different_ids.tilecount = 4;
+    assert_ne!(implicit, different_ids);
+}
+
+#[test]
 fn embedded_tileset_preserves_image_attribute_errors() {
     let map = br#"<map version="1.0" orientation="orthogonal" width="1" height="1" tilewidth="32" tileheight="32">
         <tileset firstgid="1" tilewidth="32" tileheight="32" tilecount="1">

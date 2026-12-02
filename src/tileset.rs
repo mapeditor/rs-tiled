@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
+use std::sync::LazyLock;
 
 use crate::error::{Error, Result};
 use crate::image::Image;
@@ -14,6 +15,8 @@ use crate::{
 
 mod wangset;
 pub use wangset::*;
+
+static DEFAULT_TILE_DATA: LazyLock<TileData> = LazyLock::new(TileData::default);
 
 /// A collection of tiles for usage in maps and template objects.
 ///
@@ -73,8 +76,8 @@ pub struct Tileset {
     /// - Source: [`columns` documentation](https://doc.mapeditor.org/en/stable/reference/tmx-map-format/#tileset)
     pub image: Option<Image>,
 
-    /// All the tiles present in this tileset, indexed by their local IDs.
-    tiles: HashMap<TileId, TileData>,
+    /// Tile metadata, with implicit spritesheet tiles sharing a default.
+    tiles: TilesetTiles,
 
     /// All the wangsets present in this tileset.
     pub wang_sets: Vec<WangSet>,
@@ -310,17 +313,106 @@ impl Tileset {
     /// Gets the tile with the specified ID from the tileset.
     #[inline]
     pub fn get_tile(&self, id: TileId) -> Option<Tile<'_>> {
-        self.tiles.get(&id).map(|data| Tile::new(self, data))
+        self.tiles.get(id).map(|data| Tile::new(self, data))
     }
 
     /// Iterates through the tiles from this tileset.
     #[inline]
     pub fn tiles(&self) -> impl ExactSizeIterator<Item = (TileId, Tile<'_>)> {
-        self.tiles
-            .iter()
-            .map(move |(id, data)| (*id, Tile::new(self, data)))
+        Tiles {
+            tileset: self,
+            next_sheet_id: 0,
+            explicit: &self.tiles.explicit,
+            default: &DEFAULT_TILE_DATA,
+            remaining: self.tiles.len,
+        }
     }
 }
+
+#[derive(Debug, Clone)]
+struct TilesetTiles {
+    // Sorted by ID so iteration can merge these entries with the sheet range.
+    explicit: Vec<(TileId, TileData)>,
+    sheet_count: TileId,
+    len: usize,
+}
+
+impl TilesetTiles {
+    fn new(tiles: HashMap<TileId, TileData>, sheet_count: TileId) -> Result<Self> {
+        let mut explicit: Vec<_> = tiles.into_iter().collect();
+        explicit.sort_unstable_by_key(|(id, _)| *id);
+        let outside_sheet = explicit.len() - explicit.partition_point(|(id, _)| *id < sheet_count);
+        let len = (sheet_count as usize)
+            .checked_add(outside_sheet)
+            .ok_or_else(|| Error::MalformedAttributes("Too many distinct tile IDs".into()))?;
+        Ok(Self {
+            explicit,
+            sheet_count,
+            len,
+        })
+    }
+
+    #[inline]
+    fn get(&self, id: TileId) -> Option<&TileData> {
+        match self.explicit.binary_search_by_key(&id, |(id, _)| *id) {
+            Ok(index) => Some(&self.explicit[index].1),
+            Err(_) if id < self.sheet_count => Some(&DEFAULT_TILE_DATA),
+            Err(_) => None,
+        }
+    }
+}
+
+impl PartialEq for TilesetTiles {
+    fn eq(&self, other: &Self) -> bool {
+        // Equal lengths and matching explicit entries on both sides also imply identical
+        // implicit IDs: the shared prefix of the sheet ranges is already accounted for.
+        self.len == other.len
+            && self
+                .explicit
+                .iter()
+                .all(|(id, data)| other.get(*id) == Some(data))
+            && other
+                .explicit
+                .iter()
+                .all(|(id, data)| self.get(*id) == Some(data))
+    }
+}
+
+struct Tiles<'a> {
+    tileset: &'a Tileset,
+    next_sheet_id: TileId,
+    explicit: &'a [(TileId, TileData)],
+    default: &'a TileData,
+    remaining: usize,
+}
+
+impl<'a> Iterator for Tiles<'a> {
+    type Item = (TileId, Tile<'a>);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        let id = self.next_sheet_id;
+        let in_sheet = id < self.tileset.tiles.sheet_count;
+        let (id, data) = if let Some(((explicit_id, data), rest)) = self.explicit.split_first()
+            && (!in_sheet || *explicit_id == id)
+        {
+            self.explicit = rest;
+            (*explicit_id, data)
+        } else if in_sheet {
+            (id, self.default)
+        } else {
+            return None;
+        };
+        self.next_sheet_id += u32::from(in_sheet);
+        self.remaining -= 1;
+        Some((id, Tile::new(self.tileset, data)))
+    }
+
+    fn size_hint(&self) -> (usize, Option<usize>) {
+        (self.remaining, Some(self.remaining))
+    }
+}
+
+impl ExactSizeIterator for Tiles<'_> {}
 
 impl Tileset {
     pub(crate) fn parse_xml_in_map<R: std::io::BufRead>(
@@ -414,7 +506,7 @@ impl Tileset {
         cache: &mut impl ResourceCache,
     ) -> Result<Tileset> {
         let mut image = Option::None;
-        let mut tiles = HashMap::with_capacity(prop.tilecount as usize);
+        let mut tiles = HashMap::new();
         let mut properties = HashMap::new();
         let mut wang_sets = Vec::new();
         let mut offset = (0i32, 0i32);
@@ -463,10 +555,6 @@ impl Tileset {
                     InvalidTilesetError::InvalidTileDimensions,
                 ));
             }
-
-            for tile_id in 0..prop.tilecount {
-                tiles.entry(tile_id).or_default();
-            }
         }
 
         let margin = prop.margin.unwrap_or(0);
@@ -475,6 +563,9 @@ impl Tileset {
             .columns
             .map(Ok)
             .unwrap_or_else(|| Self::calculate_columns(&image, prop.tile_width, margin, spacing))?;
+
+        let sheet_count = if image.is_some() { prop.tilecount } else { 0 };
+        let tiles = TilesetTiles::new(tiles, sheet_count)?;
 
         Ok(Tileset {
             source: container_path,
