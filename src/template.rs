@@ -43,6 +43,12 @@ impl Template {
         reader: &mut impl ResourceReader,
         cache: &mut impl ResourceCache,
     ) -> Result<Arc<Template>> {
+        if crate::parse::is_json(path, "tj") {
+            #[cfg(feature = "json")]
+            return crate::parse::json::parse_template(path, reader, cache);
+            #[cfg(not(feature = "json"))]
+            return Err(Error::JsonFeatureDisabled);
+        }
         // Open the template file
         let file = reader
             .read_from(path)

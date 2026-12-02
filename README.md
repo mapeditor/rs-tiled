@@ -8,10 +8,23 @@ tiled = "0.16.1"
 [![Docs Status](https://docs.rs/tiled/badge.svg)](https://docs.rs/tiled)
 [![dependency status](https://deps.rs/crate/tiled/latest/status.svg)](https://deps.rs/crate/tiled)
 
-A crate for reading TMX (map) and TSX (tileset) files from the [Tiled Map Editor](http://www.mapeditor.org/) into Rust.
+A crate for reading maps and tilesets from the [Tiled Map Editor](http://www.mapeditor.org/) into Rust.
 It provides a huge set of features as well as a strong wrapper over internal features such as GIDs.
 
 Documentation is available [on docs.rs](https://docs.rs/tiled/).
+
+TMX maps and TSX tilesets work out of the box. Enable the `json` Cargo feature
+to also read TMJ maps, TSJ tilesets and TJ object templates. All three may use
+the `.json` extension. Use `Loader::load_map` or `Loader::load_tileset` for
+either format, or `Loader::load_json_map` and `Loader::load_json_tileset` to
+read JSON regardless of the extension. External tilesets and templates may use
+a different format than the map and are read through the same resource reader
+and cache.
+
+The JSON reader targets Tiled's current format, not its legacy JSON 1 export
+with dictionary-style properties and tiles. JSON class members do not record
+their declared types, so the reader infers them from their JSON values. For
+example, a file path inside a class is read as a string.
 
 Code contributions are welcome as are bug reports, documentation, suggestions and criticism.
 
@@ -22,11 +35,11 @@ use tiled::Loader;
 
 fn main() {
     let mut loader = Loader::new();
-    let map = loader.load_tmx_map("assets/tiled_base64_external.tmx").unwrap();
+    let map = loader.load_map("assets/tiled_base64_external.tmx").unwrap();
     println!("{:?}", map);
     println!("{:?}", map.tilesets()[0].get_tile(0).unwrap().probability);
     
-    let tileset = loader.load_tsx_tileset("assets/tilesheet.tsx").unwrap();
+    let tileset = loader.load_tileset("assets/tilesheet.tsx").unwrap();
     assert_eq!(*map.tilesets()[0], tileset);
 }
 

@@ -8,10 +8,10 @@ use super::util::parse_data_line;
 /// The raw data of a [`FiniteTileLayer`]. Does not include a reference to its parent [`Map`](crate::Map).
 #[derive(PartialEq, Clone, Default)]
 pub struct FiniteTileLayerData {
-    width: u32,
-    height: u32,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
     /// The tiles are arranged in rows.
-    tiles: Vec<Option<LayerTileData>>,
+    pub(crate) tiles: Vec<Option<LayerTileData>>,
 }
 
 impl std::fmt::Debug for FiniteTileLayerData {
