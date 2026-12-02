@@ -12,9 +12,18 @@ pub(crate) fn parse_data_line<R: std::io::BufRead>(
     elem: crate::util::XmlElement<'_, R>,
     tilesets: &[MapTilesetGid],
 ) -> Result<Vec<Option<LayerTileData>>> {
-    let encoding_ref = encoding.as_deref();
-    let compression_ref = compression.as_deref();
-    read_text_or_cdata(elem, |text| match (encoding_ref, compression_ref) {
+    read_text_or_cdata(elem, |text| {
+        decode_text(text, encoding.as_deref(), compression.as_deref(), tilesets)
+    })
+}
+
+pub(crate) fn decode_text(
+    text: &str,
+    encoding: Option<&str>,
+    compression: Option<&str>,
+    tilesets: &[MapTilesetGid],
+) -> Result<Vec<Option<LayerTileData>>> {
+    match (encoding, compression) {
         (Some("csv"), None) => decode_csv(text, tilesets),
 
         (Some("base64"), None) => parse_base64(text).map(|v| convert_to_tiles(&v, tilesets)),
@@ -30,10 +39,10 @@ pub(crate) fn parse_data_line<R: std::io::BufRead>(
             .map(|v| convert_to_tiles(&v, tilesets)),
 
         _ => Err(Error::InvalidEncodingFormat {
-            encoding: encoding.clone(),
-            compression: compression.clone(),
+            encoding: encoding.map(str::to_owned),
+            compression: compression.map(str::to_owned),
         }),
-    })
+    }
 }
 
 fn parse_base64(text: &str) -> Result<Vec<u8>> {
