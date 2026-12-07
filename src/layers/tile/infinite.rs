@@ -237,6 +237,30 @@ map_wrapper!(
 );
 
 impl<'map> InfiniteTileLayer<'map> {
+    /// Iterates over occupied cells as ((x, y), tile), in unspecified order.
+    ///
+    /// Coordinates are absolute tile positions and may be negative. The
+    /// iterator visits stored chunks, not the empty space between them.
+    #[inline]
+    pub fn tiles(&self) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
+        let map = self.map;
+        self.data.chunks.iter().flat_map(move |(&(cx, cy), chunk)| {
+            let x0 = cx * ChunkData::WIDTH as i32;
+            let y0 = cy * ChunkData::HEIGHT as i32;
+            chunk
+                .tiles
+                .chunks_exact(ChunkData::WIDTH as usize)
+                .enumerate()
+                .flat_map(move |(y, row)| {
+                    row.iter().enumerate().filter_map(move |(x, cell)| {
+                        cell.as_ref().map(|data| {
+                            ((x0 + x as i32, y0 + y as i32), LayerTile::new(map, data))
+                        })
+                    })
+                })
+        })
+    }
+
     /// Obtains the tile present at the position given.
     ///
     /// If the position is empty, this function will return [`None`].

@@ -35,6 +35,17 @@ fn test_unaligned_overlapping_chunks() {
     }
     let map = load_chunks(&data).unwrap();
     let layer = map.get_layer(0).unwrap().as_tile_layer().unwrap();
+    let TileLayer::Infinite(infinite) = &layer else {
+        panic!("expected an infinite layer");
+    };
+    let occupied: Vec<_> = infinite.tiles().collect();
+    assert_eq!(occupied.len(), expected.values().filter(|&&bits| bits != 0).count());
+    let seen: HashMap<_, _> = occupied.into_iter().collect();
+    assert_eq!(seen.len(), expected.values().filter(|&&bits| bits != 0).count());
+    for (&(x, y), &bits) in &expected {
+        assert_eq!(seen.get(&(x, y)).copied(), layer.get_tile(x, y));
+        assert_eq!(seen.contains_key(&(x, y)), bits != 0);
+    }
     for y in -40..60 {
         for x in -40..60 {
             let actual = layer.get_tile(x, y).map_or(0, |tile| {
@@ -63,6 +74,7 @@ fn test_empty_chunks_are_ignored() {
             panic!("expected an infinite tile layer");
         };
         assert_eq!(layer.chunks().len(), 0);
+        assert_eq!(layer.tiles().count(), 0);
     }
 }
 
@@ -74,6 +86,11 @@ fn test_tiles_at_coordinate_limits() {
     )
     .unwrap();
     let layer = map.get_layer(0).unwrap().as_tile_layer().unwrap();
+    let TileLayer::Infinite(infinite) = &layer else {
+        panic!("expected an infinite layer");
+    };
+    let entries: HashMap<_, _> = infinite.tiles().collect();
+    assert_eq!(entries.len(), 5);
     let max = i32::MAX;
     for (x, y, id) in [
         (max - 1, max - 1, 0),
@@ -83,6 +100,7 @@ fn test_tiles_at_coordinate_limits() {
         (i32::MIN, i32::MIN, 4),
     ] {
         assert_eq!(layer.get_tile(x, y).unwrap().id(), id);
+        assert_eq!(entries[&(x, y)].id(), id);
     }
 }
 

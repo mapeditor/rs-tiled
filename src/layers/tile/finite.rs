@@ -80,6 +80,32 @@ map_wrapper!(
 );
 
 impl<'map> FiniteTileLayer<'map> {
+    /// Iterates over occupied cells as ((x, y), tile), in row-major order.
+    ///
+    /// Coordinates are tile positions, not pixels. This is storage order,
+    /// not necessarily the map's render order.
+    #[inline]
+    pub fn tiles(&self) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
+        let map = self.map;
+        let width = i32::try_from(self.data.width).unwrap_or(0) as usize;
+        let height = if width == 0 {
+            0
+        } else {
+            i32::try_from(self.data.height).unwrap_or(0) as usize
+        };
+        self.data
+            .tiles
+            .chunks(width.max(1))
+            .take(height)
+            .enumerate()
+            .flat_map(move |(y, row)| {
+                row.iter().enumerate().filter_map(move |(x, cell)| {
+                    cell.as_ref()
+                        .map(|data| ((x as i32, y as i32), LayerTile::new(map, data)))
+                })
+            })
+    }
+
     /// Obtains the tile present at the position given.
     ///
     /// If the position given is invalid or the position is empty, this function will return [`None`].
