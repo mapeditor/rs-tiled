@@ -325,6 +325,61 @@ impl Tileset {
         self.tiles.get(id).map(|data| Tile::new(self, data))
     }
 
+    /// Returns the normalized texture coordinates of a tile's top-left and
+    /// bottom-right corners, in that order.
+    ///
+    /// The coordinates refer to the shared spritesheet or the tile's own image
+    /// for an image collection. With `flip_y` set, the vertical origin is at
+    /// the bottom of the image. This does not apply layer tile flip flags.
+    ///
+    /// Returns `None` if the tile has no image region or the region is invalid.
+    pub fn tile_uvs(&self, id: TileId, flip_y: bool) -> Option<[[f32; 2]; 2]> {
+        let (image, x, y, width, height) = if let Some(image) = &self.image {
+            if id >= self.tiles.sheet_count || self.columns == 0 {
+                return None;
+            }
+            let spacing = i64::from(self.spacing);
+            let margin = i64::from(self.margin);
+            let width = i64::from(self.tile_width);
+            let height = i64::from(self.tile_height);
+            let x = i64::from(id % self.columns)
+                .checked_mul(width + spacing)?
+                .checked_add(margin)?;
+            let y = i64::from(id / self.columns)
+                .checked_mul(height + spacing)?
+                .checked_add(margin)?;
+            (image, x, y, width, height)
+        } else {
+            let tile = self.tiles.get(id)?;
+            let rect = tile.image_rect?;
+            (
+                tile.image.as_ref()?,
+                i64::from(rect.x),
+                i64::from(rect.y),
+                i64::from(rect.width),
+                i64::from(rect.height),
+            )
+        };
+        let right = x.checked_add(width)?;
+        let bottom = y.checked_add(height)?;
+        if x < 0
+            || y < 0
+            || width <= 0
+            || height <= 0
+            || right > i64::from(image.width)
+            || bottom > i64::from(image.height)
+        {
+            return None;
+        }
+
+        let u = |pixel| pixel as f32 / image.width as f32;
+        let v = |pixel| {
+            let ratio = pixel as f32 / image.height as f32;
+            if flip_y { 1.0 - ratio } else { ratio }
+        };
+        Some([[u(x), v(y)], [u(right), v(bottom)]])
+    }
+
     /// Iterates through the tiles from this tileset.
     #[inline]
     pub fn tiles(&self) -> impl ExactSizeIterator<Item = (TileId, Tile<'_>)> {

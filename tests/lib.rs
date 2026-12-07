@@ -941,6 +941,46 @@ fn tilesets_without_tilecount_or_columns() {
 }
 
 #[test]
+fn tile_uvs_for_spritesheet_with_margin_and_spacing() {
+    let xml = br#"<tileset name="sheet" tilewidth="8" tileheight="4"
+                           tilecount="4" columns="2" spacing="2" margin="2">
+        <image source="sheet.png" width="32" height="16"/>
+        <tile id="9" class="metadata-only"/>
+    </tileset>"#;
+    let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
+    let mut sheet = loader.load_tsx_tileset("sheet.tsx").unwrap();
+
+    assert_eq!(sheet.tile_uvs(3, false), Some([[0.375, 0.5], [0.625, 0.75]]));
+    assert_eq!(sheet.tile_uvs(3, true), Some([[0.375, 0.5], [0.625, 0.25]]));
+    assert_eq!(sheet.tile_uvs(4, false), None);
+    assert_eq!(sheet.tile_uvs(9, false), None);
+    sheet.columns = 0;
+    assert_eq!(sheet.tile_uvs(0, false), None);
+}
+
+#[test]
+fn tile_uvs_for_sparse_image_collection() {
+    let xml = br#"<tileset name="collection" tilewidth="16" tileheight="16" columns="0">
+        <tile id="2" x="4" y="2" width="8" height="4">
+            <image source="tile.png" width="16" height="8"/>
+        </tile>
+        <tile id="7">
+            <image source="whole.png" width="8" height="8"/>
+        </tile>
+        <tile id="11" x="6" width="4">
+            <image source="too-small.png" width="8" height="8"/>
+        </tile>
+    </tileset>"#;
+    let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
+    let collection = loader.load_tsx_tileset("collection.tsx").unwrap();
+
+    assert_eq!(collection.tile_uvs(2, false), Some([[0.25, 0.25], [0.75, 0.75]]));
+    assert_eq!(collection.tile_uvs(7, false), Some([[0.0, 0.0], [1.0, 1.0]]));
+    assert_eq!(collection.tile_uvs(1, false), None);
+    assert_eq!(collection.tile_uvs(11, false), None);
+}
+
+#[test]
 fn sheet_tiles_share_default_metadata() {
     let xml = br#"<tileset name="sheet" tilewidth="8" tileheight="8" tilecount="4">
         <image source="sheet.png" width="16" height="16"/>
