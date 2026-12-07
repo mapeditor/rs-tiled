@@ -1,7 +1,8 @@
 use std::{collections::HashMap, path::Path, sync::Arc};
 
 use crate::{
-    Color, Gid, MapTilesetGid, ResourceCache, ResourceReader, Tile, TileId, Tileset,
+    Color, Gid, MapTilesetGid, ObjectAlignment, Orientation, ResourceCache, ResourceReader, Tile,
+    TileId, Tileset,
     error::{Error, Result},
     properties::{Properties, parse_properties},
     template::Template,
@@ -574,6 +575,54 @@ impl ObjectData {
     }
 }
 
+/// An axis-aligned rectangle in the local coordinates of an [`Object`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ObjectBounds {
+    /// Left edge.
+    pub min_x: f32,
+    /// Top edge.
+    pub min_y: f32,
+    /// Right edge.
+    pub max_x: f32,
+    /// Bottom edge.
+    pub max_y: f32,
+}
+
+impl ObjectBounds {
+    /// Horizontal span of the rectangle.
+    pub fn width(&self) -> f32 {
+        self.max_x - self.min_x
+    }
+
+    /// Vertical span of the rectangle.
+    pub fn height(&self) -> f32 {
+        self.max_y - self.min_y
+    }
+
+    fn from_points(points: &[(f32, f32)]) -> Option<Self> {
+        let (&(x, y), rest) = points.split_first()?;
+        if !x.is_finite() || !y.is_finite() {
+            return None;
+        }
+        let mut bounds = Self {
+            min_x: x,
+            min_y: y,
+            max_x: x,
+            max_y: y,
+        };
+        for &(x, y) in rest {
+            if !x.is_finite() || !y.is_finite() {
+                return None;
+            }
+            bounds.min_x = bounds.min_x.min(x);
+            bounds.min_y = bounds.min_y.min(y);
+            bounds.max_x = bounds.max_x.max(x);
+            bounds.max_y = bounds.max_y.max(y);
+        }
+        Some(bounds)
+    }
+}
+
 map_wrapper!(
     #[doc = "Wrapper over an [`ObjectData`] that contains both a reference to the data as well as
     to the map it is contained in."]
@@ -581,6 +630,56 @@ map_wrapper!(
 );
 
 impl<'map> Object<'map> {
+    /// Returns the object's bounding rectangle relative to its own origin.
+    ///
+    /// This does not apply the object's position, rotation, layer offset, or map projection.
+    /// For tile objects, it uses the object's declared size and the tileset's object
+    /// alignment (including the orientation-dependent default). It does not measure
+    /// rendered pixels, tile drawing offsets, or text glyphs.
+    ///
+    /// Returns `None` for empty paths, non-finite coordinates, or invalid dimensions.
+    /// A point has a zero-sized rectangle. Polygon and polyline bounds are computed
+    /// in one pass over their vertices, without allocating.
+    pub fn local_bounding_rect(&self) -> Option<ObjectBounds> {
+        let (width, height) = match &self.shape {
+            ObjectShape::Polygon { points } | ObjectShape::Polyline { points } => {
+                return ObjectBounds::from_points(points);
+            }
+            ObjectShape::Rect { width, height }
+            | ObjectShape::Ellipse { width, height }
+            | ObjectShape::Capsule { width, height }
+            | ObjectShape::Text { width, height, .. } => (*width, *height),
+            ObjectShape::Point(..) => (0.0, 0.0),
+        };
+        if !width.is_finite() || !height.is_finite() || width < 0.0 || height < 0.0 {
+            return None;
+        }
+
+        use ObjectAlignment::*;
+        let (anchor_x, anchor_y) = match self
+            .get_tile()
+            .map(|tile| tile.get_tileset().object_alignment)
+        {
+            None | Some(TopLeft) => (0.0, 0.0),
+            Some(Top) => (0.5, 0.0),
+            Some(TopRight) => (1.0, 0.0),
+            Some(Left) => (0.0, 0.5),
+            Some(Center) => (0.5, 0.5),
+            Some(Right) => (1.0, 0.5),
+            Some(BottomLeft) => (0.0, 1.0),
+            Some(Bottom) => (0.5, 1.0),
+            Some(BottomRight) => (1.0, 1.0),
+            Some(Unspecified) if self.map.orientation == Orientation::Isometric => (0.5, 1.0),
+            Some(Unspecified) => (0.0, 1.0),
+        };
+        Some(ObjectBounds {
+            min_x: -anchor_x * width,
+            min_y: -anchor_y * height,
+            max_x: (1.0 - anchor_x) * width,
+            max_y: (1.0 - anchor_y) * height,
+        })
+    }
+
     /// Returns the tile that the object is using as image, if any.
     pub fn get_tile(&self) -> Option<ObjectTile<'map>> {
         self.data
