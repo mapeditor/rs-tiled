@@ -32,6 +32,22 @@ jobs:
     - name: Run tests
       run: cargo test --all-features --verbose
   
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Get stable Rust toolchain with WebAssembly targets
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: wasm32-unknown-unknown, wasm32-wasip1
+
+    - name: Build library for WebAssembly
+      env:
+        CC: clang
+      run: cargo build --lib --target wasm32-unknown-unknown --target wasm32-wasip1
+
   rustfmt:
     runs-on: ubuntu-24.04
     steps:
