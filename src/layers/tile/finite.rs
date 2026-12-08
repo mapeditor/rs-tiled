@@ -59,9 +59,8 @@ impl FiniteTileLayerData {
         })
     }
 
-    /// Returns the cell's placement data.
+    /// Returns the cell's placement data, or [`None`] for an empty or out-of-bounds cell.
     ///
-    /// Returns [`None`] for an empty or out-of-bounds cell.
     /// Use [`FiniteTileLayer::get_tile`] to look up the tileset or tile definition.
     #[inline]
     pub fn get_tile_data(&self, x: i32, y: i32) -> Option<&LayerTileData> {
