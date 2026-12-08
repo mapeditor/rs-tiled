@@ -240,7 +240,8 @@ impl<'map> InfiniteTileLayer<'map> {
     /// Iterates over occupied cells as ((x, y), tile), in unspecified order.
     ///
     /// Coordinates are absolute tile positions and may be negative. The
-    /// iterator visits stored chunks, not the empty space between them.
+    /// iterator scans cells in stored chunks without allocating or traversing
+    /// the space between chunks. Its order is not a rendering order.
     #[inline]
     pub fn tiles(&self) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
         let map = self.map;
@@ -253,9 +254,8 @@ impl<'map> InfiniteTileLayer<'map> {
                 .enumerate()
                 .flat_map(move |(y, row)| {
                     row.iter().enumerate().filter_map(move |(x, cell)| {
-                        cell.as_ref().map(|data| {
-                            ((x0 + x as i32, y0 + y as i32), LayerTile::new(map, data))
-                        })
+                        cell.as_ref()
+                            .map(|data| ((x0 + x as i32, y0 + y as i32), LayerTile::new(map, data)))
                     })
                 })
         })

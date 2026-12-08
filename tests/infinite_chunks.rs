@@ -39,9 +39,15 @@ fn test_unaligned_overlapping_chunks() {
         panic!("expected an infinite layer");
     };
     let occupied: Vec<_> = infinite.tiles().collect();
-    assert_eq!(occupied.len(), expected.values().filter(|&&bits| bits != 0).count());
+    assert_eq!(
+        occupied.len(),
+        expected.values().filter(|&&bits| bits != 0).count()
+    );
     let seen: HashMap<_, _> = occupied.into_iter().collect();
-    assert_eq!(seen.len(), expected.values().filter(|&&bits| bits != 0).count());
+    assert_eq!(
+        seen.len(),
+        expected.values().filter(|&&bits| bits != 0).count()
+    );
     for (&(x, y), &bits) in &expected {
         assert_eq!(seen.get(&(x, y)).copied(), layer.get_tile(x, y));
         assert_eq!(seen.contains_key(&(x, y)), bits != 0);

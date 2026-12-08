@@ -5,7 +5,7 @@ use tiled::{ChunkData, Loader, Map, TileLayer};
 
 const SIZE: i32 = 128;
 
-fn fixture(infinite: bool, sparse: bool) -> Map {
+fn fixture(infinite: bool, sparse: bool, distant: bool) -> Map {
     let (width, height) = if infinite { (0, 0) } else { (SIZE, SIZE) };
     let mut xml = format!(
         r#"<map version="1.4" orientation="orthogonal" width="{width}" height="{height}"
@@ -27,7 +27,7 @@ fn fixture(infinite: bool, sparse: bool) -> Map {
     if infinite {
         for y in 0..8 {
             for x in 0..8 {
-                let stride = if sparse { 4096 } else { 16 };
+                let stride = if distant { 4096 } else { 16 };
                 let x = (x - 4) * stride;
                 let y = (y - 4) * stride;
                 write!(xml, r#"<chunk x="{x}" y="{y}" width="16" height="16">"#).unwrap();
@@ -92,21 +92,27 @@ fn iterator_scan(layer: &TileLayer<'_>) -> i64 {
 }
 
 fn bench_tile_iteration(c: &mut Criterion) {
-    for (name, infinite, sparse) in [
-        ("finite_dense", false, false),
-        ("finite_sparse", false, true),
-        ("infinite_dense", true, false),
-        ("infinite_sparse_distant", true, true),
+    for (name, infinite, sparse, distant) in [
+        ("finite_dense", false, false, false),
+        ("finite_sparse", false, true, false),
+        ("infinite_dense_local", true, false, false),
+        ("infinite_dense_distant", true, false, true),
+        ("infinite_sparse_local", true, true, false),
+        ("infinite_sparse_distant", true, true, true),
     ] {
-        let map = fixture(infinite, sparse);
+        let map = fixture(infinite, sparse, distant);
         let layer = map.get_layer(0).unwrap().as_tile_layer().unwrap();
         assert_eq!(lookup_scan(&layer), iterator_scan(&layer));
         let mut group = c.benchmark_group(name);
         group.sample_size(25);
         group.warm_up_time(Duration::from_millis(700));
         group.measurement_time(Duration::from_secs(2));
-        group.bench_function("lookup", |b| b.iter(|| black_box(lookup_scan(black_box(&layer)))));
-        group.bench_function("iterator", |b| b.iter(|| black_box(iterator_scan(black_box(&layer)))));
+        group.bench_function("lookup", |b| {
+            b.iter(|| black_box(lookup_scan(black_box(&layer))))
+        });
+        group.bench_function("iterator", |b| {
+            b.iter(|| black_box(iterator_scan(black_box(&layer))))
+        });
         group.finish();
     }
 }

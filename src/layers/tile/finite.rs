@@ -83,7 +83,8 @@ impl<'map> FiniteTileLayer<'map> {
     /// Iterates over occupied cells as ((x, y), tile), in row-major order.
     ///
     /// Coordinates are tile positions, not pixels. This is storage order,
-    /// not necessarily the map's render order.
+    /// not necessarily the map's render order. The scan visits each stored
+    /// cell once, including empty cells, without allocating.
     #[inline]
     pub fn tiles(&self) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
         let map = self.map;
