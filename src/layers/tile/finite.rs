@@ -86,11 +86,13 @@ impl<'map> FiniteTileLayer<'map> {
     /// If the tileset lacks the tile definition, [`LayerTile::get_tile`] returns [`None`].
     ///
     /// ```
+    /// # #[cfg(feature = "xml")] {
     /// # let map = tiled::Loader::new().load_tmx_map("assets/tiled_flipped.tmx").unwrap();
     /// # let tiled::TileLayer::Finite(layer) = map.get_layer(0).unwrap().as_tile_layer().unwrap() else { unreachable!() };
     /// let placed = layer.get_tile(0, 0).unwrap();
     /// assert_eq!((placed.id(), placed.flip_h), (2, true));
     /// assert_eq!(placed.get_tileset().name, "tilesheet");
+    /// # }
     /// ```
     #[inline]
     pub fn get_tile(&self, x: i32, y: i32) -> Option<LayerTile<'map>> {
