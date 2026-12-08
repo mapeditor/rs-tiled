@@ -950,7 +950,10 @@ fn tile_uvs_for_spritesheet_with_margin_and_spacing() {
     let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
     let mut sheet = loader.load_tsx_tileset("sheet.tsx").unwrap();
 
-    assert_eq!(sheet.tile_uvs(3, false), Some([[0.375, 0.5], [0.625, 0.75]]));
+    assert_eq!(
+        sheet.tile_uvs(3, false),
+        Some([[0.375, 0.5], [0.625, 0.75]])
+    );
     assert_eq!(sheet.tile_uvs(3, true), Some([[0.375, 0.5], [0.625, 0.25]]));
     assert_eq!(sheet.tile_uvs(4, false), None);
     assert_eq!(sheet.tile_uvs(9, false), None);
@@ -970,14 +973,32 @@ fn tile_uvs_for_sparse_image_collection() {
         <tile id="11" x="6" width="4">
             <image source="too-small.png" width="8" height="8"/>
         </tile>
+        <tile id="12" y="7" height="2">
+            <image source="too-short.png" width="8" height="8"/>
+        </tile>
+        <tile id="13" width="0">
+            <image source="empty-region.png" width="8" height="8"/>
+        </tile>
     </tileset>"#;
     let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
     let collection = loader.load_tsx_tileset("collection.tsx").unwrap();
 
-    assert_eq!(collection.tile_uvs(2, false), Some([[0.25, 0.25], [0.75, 0.75]]));
-    assert_eq!(collection.tile_uvs(7, false), Some([[0.0, 0.0], [1.0, 1.0]]));
+    assert_eq!(
+        collection.tile_uvs(2, false),
+        Some([[0.25, 0.25], [0.75, 0.75]])
+    );
+    assert_eq!(
+        collection.tile_uvs(2, true),
+        Some([[0.25, 0.75], [0.75, 0.25]])
+    );
+    assert_eq!(
+        collection.tile_uvs(7, false),
+        Some([[0.0, 0.0], [1.0, 1.0]])
+    );
     assert_eq!(collection.tile_uvs(1, false), None);
     assert_eq!(collection.tile_uvs(11, false), None);
+    assert_eq!(collection.tile_uvs(12, false), None);
+    assert_eq!(collection.tile_uvs(13, false), None);
 }
 
 #[test]
@@ -1069,5 +1090,23 @@ fn embedded_tileset_preserves_image_attribute_errors() {
     assert!(
         matches!(error, tiled::Error::MalformedAttributes(ref message) if message == "Missing attribute: width"),
         "{error}"
+    );
+}
+
+#[test]
+fn tile_uvs_bottom_origin_preserves_a_one_pixel_crop() {
+    let xml = br#"<tileset name="tall" tilewidth="1" tileheight="1" columns="0">
+        <tile id="0" x="0" y="33554431" width="1" height="1">
+            <image source="tile.png" width="1" height="33554432"/>
+        </tile>
+    </tileset>"#;
+    let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
+    let tileset = loader.load_tsx_tileset("tall.tsx").unwrap();
+
+    // A one-pixel UV distance from the bottom is exactly representable here.
+    let one_pixel = 1.0 / 33_554_432.0;
+    assert_eq!(
+        tileset.tile_uvs(0, true),
+        Some([[0.0, one_pixel], [1.0, 0.0]])
     );
 }

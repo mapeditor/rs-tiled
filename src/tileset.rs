@@ -329,8 +329,10 @@ impl Tileset {
     /// bottom-right corners, in that order.
     ///
     /// The coordinates refer to the shared spritesheet or the tile's own image
-    /// for an image collection. With `flip_y` set, the vertical origin is at
-    /// the bottom of the image. This does not apply layer tile flip flags.
+    /// for an image collection. When `flip_y` is false, the vertical origin is
+    /// at the top of the image. When it is true, the origin is at the bottom
+    /// and the top-left corner has the larger V coordinate (subject to rounding).
+    /// The corner order is unchanged. This does not apply layer tile flip flags.
     ///
     /// Returns `None` if the tile has no image region or the region is invalid.
     pub fn tile_uvs(&self, id: TileId, flip_y: bool) -> Option<[[f32; 2]; 2]> {
@@ -351,9 +353,10 @@ impl Tileset {
             (image, x, y, width, height)
         } else {
             let tile = self.tiles.get(id)?;
+            let image = tile.image.as_ref()?;
             let rect = tile.image_rect?;
             (
-                tile.image.as_ref()?,
+                image,
                 i64::from(rect.x),
                 i64::from(rect.y),
                 i64::from(rect.width),
@@ -372,10 +375,13 @@ impl Tileset {
             return None;
         }
 
-        let u = |pixel| pixel as f32 / image.width as f32;
-        let v = |pixel| {
-            let ratio = pixel as f32 / image.height as f32;
-            if flip_y { 1.0 - ratio } else { ratio }
+        let image_height = i64::from(image.height);
+        let u = |pixel: i64| (pixel as f64 / f64::from(image.width)) as f32;
+        let v = |pixel: i64| {
+            // Reflect in integer pixels first to avoid losing small distances
+            // from the bottom to rounding near 1.0.
+            let distance = if flip_y { image_height - pixel } else { pixel };
+            (distance as f64 / f64::from(image.height)) as f32
         };
         Some([[u(x), v(y)], [u(right), v(bottom)]])
     }
