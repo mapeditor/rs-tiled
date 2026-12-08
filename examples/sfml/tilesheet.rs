@@ -32,20 +32,13 @@ impl Tilesheet {
         &self.texture
     }
 
-    pub fn tile_rect(&self, id: u32) -> FloatRect {
-        let tile_width = self.tileset.tile_width;
-        let tile_height = self.tileset.tile_height;
-        let spacing = self.tileset.spacing;
-        let margin = self.tileset.margin;
-        let tiles_per_row = (self.texture.size().x - margin + spacing) / (tile_width + spacing);
-        let x = id % tiles_per_row * tile_width;
-        let y = id / tiles_per_row * tile_height;
-
-        FloatRect {
-            left: x as f32,
-            top: y as f32,
-            width: tile_width as f32,
-            height: tile_height as f32,
-        }
+    pub fn tile_rect(&self, id: u32) -> Option<FloatRect> {
+        let (_, region) = self.tileset.tile_image_region(id)?;
+        Some(FloatRect {
+            left: region.x as f32,
+            top: region.y as f32,
+            width: region.width as f32,
+            height: region.height as f32,
+        })
     }
 }

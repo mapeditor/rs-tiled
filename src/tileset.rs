@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use crate::error::{Error, Result};
 use crate::image::Image;
 use crate::properties::{Properties, parse_properties};
-use crate::tile::TileData;
+use crate::tile::{ImageRect, TileData};
 use crate::{
     Gid, InvalidTilesetError, ResourceCache, ResourceReader, Tile, TileId,
     util::{get_attrs, parse_tag},
@@ -325,17 +325,15 @@ impl Tileset {
         self.tiles.get(id).map(|data| Tile::new(self, data))
     }
 
-    /// Returns the normalized texture coordinates of a tile's top-left and
-    /// bottom-right corners, in that order.
+    /// Returns the source image and its pixel rectangle for a tileset-local tile ID.
     ///
-    /// The coordinates refer to the shared spritesheet or the tile's own image
-    /// for an image collection. When `flip_y` is false, the vertical origin is
-    /// at the top of the image. When it is true, the origin is at the bottom
-    /// and the top-left corner has the larger V coordinate (subject to rounding).
-    /// The corner order is unchanged. This does not apply layer tile flip flags.
+    /// The rectangle is measured from the image's top-left corner and accounts
+    /// for sheet margins and spacing, or an image-collection tile's crop.
+    /// This does not apply layer tile flip flags or load the image file.
     ///
-    /// Returns `None` if the tile has no image region or the region is invalid.
-    pub fn tile_uvs(&self, id: TileId, flip_y: bool) -> Option<[[f32; 2]; 2]> {
+    /// Returns `None` if the tile has no image region, or if the rectangle
+    /// is empty or falls outside the image's declared dimensions.
+    pub fn tile_image_region(&self, id: TileId) -> Option<(&Image, ImageRect)> {
         let (image, x, y, width, height) = if let Some(image) = &self.image {
             if id >= self.tiles.sheet_count || self.columns == 0 {
                 return None;
@@ -375,6 +373,32 @@ impl Tileset {
             return None;
         }
 
+        Some((
+            image,
+            ImageRect {
+                x: i32::try_from(x).ok()?,
+                y: i32::try_from(y).ok()?,
+                width: i32::try_from(width).ok()?,
+                height: i32::try_from(height).ok()?,
+            },
+        ))
+    }
+
+    /// Returns the normalized texture coordinates of a tile's top-left and
+    /// bottom-right corners, in that order.
+    ///
+    /// The coordinates refer to the shared spritesheet or the tile's own image
+    /// for an image collection. When `flip_y` is false, the vertical origin is
+    /// at the top of the image. When it is true, the origin is at the bottom
+    /// and the top-left corner has the larger V coordinate (subject to rounding).
+    /// The corner order is unchanged. This does not apply layer tile flip flags.
+    ///
+    /// Returns `None` if the tile has no image region or the region is invalid.
+    pub fn tile_uvs(&self, id: TileId, flip_y: bool) -> Option<[[f32; 2]; 2]> {
+        let (image, rect) = self.tile_image_region(id)?;
+        let (x, y) = (i64::from(rect.x), i64::from(rect.y));
+        let right = x + i64::from(rect.width);
+        let bottom = y + i64::from(rect.height);
         let image_height = i64::from(image.height);
         let u = |pixel: i64| (pixel as f64 / f64::from(image.width)) as f32;
         let v = |pixel: i64| {

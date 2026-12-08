@@ -950,6 +950,15 @@ fn tile_uvs_for_spritesheet_with_margin_and_spacing() {
     let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
     let mut sheet = loader.load_tsx_tileset("sheet.tsx").unwrap();
 
+    let (image, region) = sheet.tile_image_region(3).unwrap();
+    assert!(std::ptr::eq(image, sheet.image.as_ref().unwrap()));
+    assert_eq!(
+        (region.x, region.y, region.width, region.height),
+        (12, 8, 8, 4)
+    );
+    assert!(sheet.tile_image_region(4).is_none());
+    assert!(sheet.tile_image_region(9).is_none());
+
     assert_eq!(
         sheet.tile_uvs(3, false),
         Some([[0.375, 0.5], [0.625, 0.75]])
@@ -983,6 +992,16 @@ fn tile_uvs_for_sparse_image_collection() {
     let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
     let collection = loader.load_tsx_tileset("collection.tsx").unwrap();
 
+    let (image, region) = collection.tile_image_region(2).unwrap();
+    assert!(image.source.ends_with("tile.png"));
+    assert_eq!(
+        (region.x, region.y, region.width, region.height),
+        (4, 2, 8, 4)
+    );
+    for invalid in [1, 11, 12, 13] {
+        assert!(collection.tile_image_region(invalid).is_none());
+    }
+
     assert_eq!(
         collection.tile_uvs(2, false),
         Some([[0.25, 0.25], [0.75, 0.75]])
@@ -999,6 +1018,24 @@ fn tile_uvs_for_sparse_image_collection() {
     assert_eq!(collection.tile_uvs(11, false), None);
     assert_eq!(collection.tile_uvs(12, false), None);
     assert_eq!(collection.tile_uvs(13, false), None);
+}
+
+#[test]
+fn tile_image_regions_distinguish_images_with_identical_uvs() {
+    let xml = br#"<tileset name="collection" tilewidth="16" tileheight="16" columns="0">
+        <tile id="2"><image source="first.png" width="8" height="16"/></tile>
+        <tile id="7"><image source="second.png" width="16" height="8"/></tile>
+    </tileset>"#;
+    let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
+    let collection = loader.load_tsx_tileset("collection.tsx").unwrap();
+
+    let (first_image, first_rect) = collection.tile_image_region(2).unwrap();
+    let (second_image, second_rect) = collection.tile_image_region(7).unwrap();
+    assert!(first_image.source.ends_with("first.png"));
+    assert!(second_image.source.ends_with("second.png"));
+    assert_eq!((first_rect.width, first_rect.height), (8, 16));
+    assert_eq!((second_rect.width, second_rect.height), (16, 8));
+    assert_eq!(collection.tile_uvs(2, false), collection.tile_uvs(7, false));
 }
 
 #[test]

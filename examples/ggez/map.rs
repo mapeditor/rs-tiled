@@ -177,8 +177,19 @@ impl MapHandler {
                                     let offset_x = self.tile_width() as f32 / 2.0;
                                     let offset_y = self.tile_height() as f32 / 2.0;
 
+                                    let Some((_, region)) = ts.tile_image_region(tile.id()) else {
+                                        continue;
+                                    };
+                                    let (texture_width, texture_height) =
+                                        (ts_size.0 as f32, ts_size.1 as f32);
+                                    let src = graphics::Rect::new(
+                                        region.x as f32 / texture_width,
+                                        region.y as f32 / texture_height,
+                                        region.width as f32 / texture_width,
+                                        region.height as f32 / texture_height,
+                                    );
                                     let mut draw_param = DrawParam::default()
-                                        .src(get_tile_rect(ts, tile.id(), ts_size.0, ts_size.1))
+                                        .src(src)
                                         .offset([offset_x, offset_y])
                                         .dest([dx + offset_x, dy + offset_y])
                                         .color(ggez::graphics::Color::from_rgba(
@@ -311,28 +322,5 @@ impl MapHandler {
         }
 
         Ok(())
-    }
-}
-
-fn get_tile_rect(
-    tileset: &tiled::Tileset,
-    id: u32,
-    ts_img_width: u32,
-    ts_img_height: u32,
-) -> graphics::Rect {
-    let ts_x = id % tileset.columns;
-    let ts_y = id / tileset.columns;
-
-    let x = (tileset.margin + (tileset.tile_width + tileset.spacing) * ts_x) as f32;
-    let y = (tileset.margin + (tileset.tile_height + tileset.spacing) * ts_y) as f32;
-
-    let ts_img_width = ts_img_width as f32;
-    let ts_img_height = ts_img_height as f32;
-
-    graphics::Rect {
-        x: x / ts_img_width,
-        y: y / ts_img_height,
-        w: tileset.tile_width as f32 / ts_img_width,
-        h: tileset.tile_height as f32 / ts_img_height,
     }
 }
