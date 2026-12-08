@@ -80,6 +80,20 @@ fn rejects_non_finite_vertices_and_invalid_dimensions() {
 }
 
 #[test]
+fn rejects_finite_vertices_when_the_span_overflows() {
+    let map = load_map(
+        "orthogonal",
+        "",
+        r#"<object id="1"><polygon points="-3e38,0 3e38,1 0,2"/></object>
+           <object id="2"><polyline points="0,-3e38 1,3e38"/></object>
+           <object id="3"><polyline points="0,0 3e38,1"/></object>"#,
+    );
+    let actual = bounds(&map);
+    assert_eq!(actual, [None, None, rect(0.0, 0.0, 3e38, 1.0)]);
+    assert!(actual[2].unwrap().width().is_finite());
+}
+
+#[test]
 fn tile_objects_use_their_declared_size_and_all_nine_anchors() {
     for (alignment, x, y) in [
         ("topleft", 0.0, 0.0),

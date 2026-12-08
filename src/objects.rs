@@ -619,7 +619,8 @@ impl ObjectBounds {
             bounds.max_x = bounds.max_x.max(x);
             bounds.max_y = bounds.max_y.max(y);
         }
-        Some(bounds)
+        // Finite extrema can still have a span larger than f32 can represent.
+        (bounds.width().is_finite() && bounds.height().is_finite()).then_some(bounds)
     }
 }
 
@@ -637,9 +638,28 @@ impl<'map> Object<'map> {
     /// alignment (including the orientation-dependent default). It does not measure
     /// rendered pixels, tile drawing offsets, or text glyphs.
     ///
-    /// Returns `None` for empty paths, non-finite coordinates, or invalid dimensions.
-    /// A point has a zero-sized rectangle. Polygon and polyline bounds are computed
-    /// in one pass over their vertices, without allocating.
+    /// Returns `None` for empty paths, non-finite coordinates, negative dimensions,
+    /// or a span that cannot be represented as a finite `f32`. A point has a
+    /// zero-sized rectangle. Polygon and polyline bounds are computed in one
+    /// pass over their vertices, without allocating.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// # use std::path::Path;
+    /// # use tiled::Loader;
+    /// # let tmx = br#"<map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="16" tileheight="16">
+    /// #   <objectgroup id="1" offsetx="7"><object id="1" x="100" y="20" rotation="90" width="12" height="8"/></objectgroup>
+    /// # </map>"#;
+    /// # let mut loader = Loader::with_reader(|_: &Path| std::io::Result::Ok(&tmx[..]));
+    /// # let map = loader.load_tmx_map("example.tmx").unwrap();
+    /// # let layer = map.get_layer(0).unwrap().as_object_layer().unwrap();
+    /// # let object = layer.objects().next().unwrap();
+    /// // The declared rectangle is 12 × 8, even if positioned or rotated in a map.
+    /// let bounds = object.local_bounding_rect().unwrap();
+    /// assert_eq!((bounds.min_x, bounds.min_y), (0.0, 0.0));
+    /// assert_eq!((bounds.width(), bounds.height()), (12.0, 8.0));
+    /// ```
     pub fn local_bounding_rect(&self) -> Option<ObjectBounds> {
         let (width, height) = match &self.shape {
             ObjectShape::Polygon { points } | ObjectShape::Polyline { points } => {
