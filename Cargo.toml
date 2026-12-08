@@ -12,7 +12,6 @@ edition = "2024"
 include = ["src/**/*.rs", "README.md", "LICENSE", "CHANGELOG.md"]
 
 [features]
-default = ["zstd"]
 json = ["serde/derive", "serde_json"]
 world = ["regex", "serde_json", "serde_regex", "serde/derive"]
 example-sfml = ["dep:sfml"]

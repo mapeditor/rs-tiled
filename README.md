@@ -74,13 +74,13 @@ let map = loader.load_tmx_map("/my-map.tmx")?;
 If the closure approach confuses you or you need more flexibility, you can always implement [`ResourceReader`](https://docs.rs/tiled/latest/tiled/trait.ResourceReader.html) on your own structure.
 
 ### How do I load maps on WebAssembly?
-No special Cargo feature is required. The default `zstd` feature builds a C
-library, so it needs a C compiler that targets WebAssembly, such as Clang.
+No special Cargo feature is required for WebAssembly. If your maps use Zstandard
+compression, enable the `zstd` Cargo feature on the `tiled` dependency. This
+builds a C library, so it needs a C compiler that targets WebAssembly, such as
+Clang.
 When building for WASI (`wasm32-wasip1`) with `zstd` enabled, use the
 [WASI SDK](https://github.com/WebAssembly/wasi-sdk) or configure Clang with a
 WASI sysroot.
-If your maps do not use Zstandard compression, set `default-features = false`
-on the `tiled` dependency to skip that build.
 
 In a browser (`wasm32-unknown-unknown`), the default reader cannot open files.
 For bundled maps, use `include_bytes!` with `Loader::with_reader` as above.

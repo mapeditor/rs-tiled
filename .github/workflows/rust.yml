@@ -43,6 +43,9 @@ jobs:
       with:
         targets: wasm32-unknown-unknown, wasm32-wasip1
 
+    - name: Build library for WebAssembly
+      run: cargo build --lib --target wasm32-unknown-unknown --target wasm32-wasip1
+
     - name: Install WASI SDK
       run: |
         cd "$RUNNER_TEMP"
@@ -53,13 +56,13 @@ jobs:
         mkdir wasi-sdk
         tar -xzf wasi-sdk.tar.gz --strip-components=1 -C wasi-sdk
 
-    - name: Build library for WebAssembly
+    - name: Build library for WebAssembly with Zstandard
       env:
         CC: clang
         CC_wasm32_wasip1: ${{ runner.temp }}/wasi-sdk/bin/clang
         AR_wasm32_wasip1: ${{ runner.temp }}/wasi-sdk/bin/llvm-ar
         WASI_SYSROOT: ${{ runner.temp }}/wasi-sdk/share/wasi-sysroot
-      run: cargo build --lib --target wasm32-unknown-unknown --target wasm32-wasip1
+      run: cargo build --lib --features zstd --target wasm32-unknown-unknown --target wasm32-wasip1
 
   rustfmt:
     runs-on: ubuntu-24.04
