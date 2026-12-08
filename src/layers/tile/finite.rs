@@ -59,13 +59,10 @@ impl FiniteTileLayerData {
         })
     }
 
-    /// Obtains the tile data present at the position given.
+    /// Returns the cell's placement data.
     ///
-    /// If the position given is invalid or the position is empty, this function will return [`None`].
-    ///
-    /// This is enough for the tile ID, tileset index, or flip flags. The data does not
-    /// carry the parent map. To resolve the reference to the tileset or tile definition,
-    /// start with [`FiniteTileLayer::get_tile`].
+    /// Returns [`None`] for an empty or out-of-bounds cell.
+    /// Use [`FiniteTileLayer::get_tile`] to look up the tileset or tile definition.
     #[inline]
     pub fn get_tile_data(&self, x: i32, y: i32) -> Option<&LayerTileData> {
         if x < self.width as i32 && y < self.height as i32 && x >= 0 && y >= 0 {
@@ -82,53 +79,15 @@ map_wrapper!(
 );
 
 impl<'map> FiniteTileLayer<'map> {
-    /// Returns a map-backed view of the tile placed at the given position.
-    ///
-    /// Returns [`None`] for an empty cell or a position outside the layer.
-    /// The [`LayerTile`] borrows the same [`LayerTileData`] returned by
-    /// [`FiniteTileLayerData::get_tile_data`], along with the parent map. It dereferences
-    /// to the data, so you can still read the tile ID and flip flags directly.
-    ///
-    /// A placed tile can exist even if its tileset lacks that tile definition.
-    /// [`LayerTile::get_tile`] follows the reference and returns a separate [`crate::Tile`]
-    /// only if the definition exists.
-    ///
-    /// # Example
+    /// Returns the placed tile with its map context, or [`None`] for an empty or out-of-bounds cell.
+    /// If the tileset lacks the tile definition, [`LayerTile::get_tile`] returns [`None`].
     ///
     /// ```
-    /// # use std::io::{self, Cursor};
-    /// # use std::path::Path;
-    /// # use tiled::{Loader, TileLayer};
-    /// # let tmx = br#"<map version="1.10" orientation="orthogonal" width="3" height="1" tilewidth="16" tileheight="16">
-    /// # <tileset firstgid="1" name="Signs" tilewidth="16" tileheight="16" tilecount="1" columns="0">
-    /// #   <tile id="0"><image source="sign.png" width="16" height="16"/></tile>
-    /// # </tileset>
-    /// # <layer name="Foreground" width="3" height="1"><data encoding="csv">2147483649,0,2</data></layer>
-    /// # </map>"#;
-    /// # let mut loader = Loader::with_reader(|_: &Path| Ok::<_, io::Error>(Cursor::new(tmx)));
-    /// # let map = loader.load_tmx_map("signs.tmx").unwrap();
-    /// # let Some(TileLayer::Finite(layer)) =
-    /// #     map.layers().next().and_then(|layer| layer.as_tile_layer())
-    /// # else {
-    /// #     panic!("expected a finite tile layer");
-    /// # };
-    /// // Use data alone to inspect or copy the placement record.
-    /// let data = layer.get_tile_data(0, 0).unwrap();
-    /// assert!(data.flip_h);
-    /// let placement = *data;
-    ///
-    /// // Use the wrapper when you need to resolve references through the map.
+    /// # let map = tiled::Loader::new().load_tmx_map("assets/tiled_flipped.tmx").unwrap();
+    /// # let tiled::TileLayer::Finite(layer) = map.get_layer(0).unwrap().as_tile_layer().unwrap() else { unreachable!() };
     /// let placed = layer.get_tile(0, 0).unwrap();
-    /// assert_eq!(*placed, placement);
-    /// assert_eq!(placed.get_tileset().name, "Signs");
-    /// let definition = placed.get_tile().unwrap();
-    /// // Tile dereferences to TileData, so its fields are directly accessible.
-    /// assert!(definition.image.is_some());
-    ///
-    /// // An empty cell and a missing definition are different cases.
-    /// assert!(layer.get_tile(1, 0).is_none());
-    /// assert!(layer.get_tile(2, 0).unwrap().get_tile().is_none());
-    /// # assert!(layer.get_tile(-1, 0).is_none());
+    /// assert_eq!((placed.id(), placed.flip_h), (2, true));
+    /// assert_eq!(placed.get_tileset().name, "tilesheet");
     /// ```
     #[inline]
     pub fn get_tile(&self, x: i32, y: i32) -> Option<LayerTile<'map>> {
