@@ -76,6 +76,9 @@ If the closure approach confuses you or you need more flexibility, you can alway
 ### How do I load maps on WebAssembly?
 No special Cargo feature is required. The default `zstd` feature builds a C
 library, so it needs a C compiler that targets WebAssembly, such as Clang.
+When building for WASI (`wasm32-wasip1`) with `zstd` enabled, use the
+[WASI SDK](https://github.com/WebAssembly/wasi-sdk) or configure Clang with a
+WASI sysroot.
 If your maps do not use Zstandard compression, set `default-features = false`
 on the `tiled` dependency to skip that build.
 
