@@ -136,3 +136,73 @@ fn load_tile_object(orientation: &str, alignment: &str) -> Map {
         r#"<object id="1" gid="1" x="100" y="200" width="20" height="12" rotation="90"/>"#,
     )
 }
+
+#[test]
+fn tile_objects_fill_zero_axes_independently_from_the_atlas_tile() {
+    let map = load_map(
+        "orthogonal",
+        r#"<tileset firstgid="1" name="atlas" tilewidth="32" tileheight="16"
+                    tilecount="1" columns="1" objectalignment="bottomleft">
+               <image source="atlas.png" width="32" height="16"/>
+           </tileset>"#,
+        r#"<object id="1" gid="1"/>
+           <object id="2" gid="1" width="48"/>
+           <object id="3" gid="1" width="0" height="24"/>
+           <object id="4" gid="1" width="48" height="24"/>"#,
+    );
+    assert_eq!(
+        bounds(&map),
+        [
+            rect(0.0, -16.0, 32.0, 0.0),
+            rect(0.0, -16.0, 48.0, 0.0),
+            rect(0.0, -24.0, 32.0, 0.0),
+            rect(0.0, -24.0, 48.0, 0.0),
+        ]
+    );
+}
+
+#[test]
+fn tile_objects_use_the_referenced_image_rect_for_collection_tiles() {
+    let map = load_map(
+        "orthogonal",
+        r#"<tileset firstgid="1" name="collection" tilewidth="80" tileheight="60"
+                    tilecount="2" columns="0">
+               <tile id="0" x="2" y="4" width="12" height="9">
+                   <image source="cropped.png" width="30" height="24"/>
+               </tile>
+               <tile id="1"><image source="full.png" width="21" height="11"/></tile>
+           </tileset>"#,
+        r#"<object id="1" gid="1"/><object id="2" gid="2"/>"#,
+    );
+    assert_eq!(
+        bounds(&map),
+        [rect(0.0, -9.0, 12.0, 0.0), rect(0.0, -11.0, 21.0, 0.0)]
+    );
+}
+
+#[test]
+fn standalone_tsx_collision_polygon_has_shape_local_bounds() {
+    let xml = br#"<tileset version="1.10" name="collision" tilewidth="32" tileheight="16"
+                         tilecount="1" columns="1">
+        <image source="atlas.png" width="32" height="16"/>
+        <tile id="0">
+            <objectgroup>
+                <object id="1" x="12" y="9" rotation="30">
+                    <polygon points="-2,1 5,4 0,-3"/>
+                </object>
+            </objectgroup>
+        </tile>
+    </tileset>"#;
+    let tileset = Loader::with_reader(|_: &Path| std::io::Result::Ok(&xml[..]))
+        .load_tsx_tileset("collision.tsx")
+        .unwrap();
+    let tile = tileset.get_tile(0).unwrap();
+    let collision = tile.collision.as_ref().unwrap();
+    let [polygon] = collision.object_data() else {
+        panic!("expected a single collision shape");
+    };
+    assert_eq!(
+        polygon.shape.local_bounding_rect(),
+        rect(-2.0, -3.0, 5.0, 4.0)
+    );
+}

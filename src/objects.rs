@@ -165,6 +165,41 @@ pub enum ObjectShape {
     },
 }
 
+impl ObjectShape {
+    /// Returns this shape's bounding rectangle relative to its own origin.
+    ///
+    /// Declared dimensions extend from the origin towards positive x and y.
+    /// Polygons and polylines use their vertex extrema, and points have zero
+    /// area. This method needs no map and can be used for standalone tileset
+    /// collision shapes. It does not resolve tile size or alignment; use
+    /// [`Object::local_bounding_rect`] for map-backed tile objects.
+    ///
+    /// Returns `None` for empty paths, non-finite coordinates, negative
+    /// dimensions, or spans that cannot be represented as finite `f32`s.
+    pub fn local_bounding_rect(&self) -> Option<ObjectBounds> {
+        let (width, height) = match self {
+            Self::Polygon { points } | Self::Polyline { points } => {
+                return ObjectBounds::from_points(points);
+            }
+            Self::Rect { width, height }
+            | Self::Ellipse { width, height }
+            | Self::Capsule { width, height }
+            | Self::Text { width, height, .. } => (*width, *height),
+            Self::Point(..) => (0.0, 0.0),
+        };
+        if !width.is_finite() || !height.is_finite() || width < 0.0 || height < 0.0 {
+            return None;
+        }
+
+        Some(ObjectBounds {
+            min_x: 0.0,
+            min_y: 0.0,
+            max_x: width,
+            max_y: height,
+        })
+    }
+}
+
 /// The horizontal alignment of an [`ObjectShape::Text`].
 #[derive(Debug, PartialEq, Clone, Copy, Default)]
 #[allow(missing_docs)]
@@ -634,9 +669,10 @@ impl<'map> Object<'map> {
     /// Returns the object's bounding rectangle relative to its own origin.
     ///
     /// This does not apply the object's position, rotation, layer offset, or map projection.
-    /// For tile objects, it uses the object's declared size and the tileset's object
-    /// alignment (including the orientation-dependent default). It does not measure
-    /// rendered pixels, tile drawing offsets, or text glyphs.
+    /// For tile objects, each zero dimension falls back to the referenced tile's
+    /// size when available. The tileset's object alignment, including the
+    /// orientation-dependent default, determines where that rectangle starts.
+    /// This does not measure rendered pixels, tile drawing offsets, or text glyphs.
     ///
     /// Returns `None` for empty paths, non-finite coordinates, negative dimensions,
     /// or a span that cannot be represented as a finite `f32`. A point has a
@@ -661,36 +697,51 @@ impl<'map> Object<'map> {
     /// assert_eq!((bounds.width(), bounds.height()), (12.0, 8.0));
     /// ```
     pub fn local_bounding_rect(&self) -> Option<ObjectBounds> {
-        let (width, height) = match &self.shape {
-            ObjectShape::Polygon { points } | ObjectShape::Polyline { points } => {
-                return ObjectBounds::from_points(points);
-            }
-            ObjectShape::Rect { width, height }
-            | ObjectShape::Ellipse { width, height }
-            | ObjectShape::Capsule { width, height }
-            | ObjectShape::Text { width, height, .. } => (*width, *height),
-            ObjectShape::Point(..) => (0.0, 0.0),
+        let bounds = self.shape.local_bounding_rect()?;
+        let Some(tile) = self.get_tile() else {
+            return Some(bounds);
         };
-        if !width.is_finite() || !height.is_finite() || width < 0.0 || height < 0.0 {
-            return None;
+        if matches!(
+            self.shape,
+            ObjectShape::Polygon { .. } | ObjectShape::Polyline { .. } | ObjectShape::Point(..)
+        ) {
+            return Some(bounds);
+        }
+
+        let tileset = tile.get_tileset();
+        let (mut width, mut height) = (bounds.width(), bounds.height());
+        let referenced = (width == 0.0 || height == 0.0)
+            .then(|| tile.get_tile())
+            .flatten();
+        if let Some(referenced) = referenced {
+            let (tile_width, tile_height) = referenced
+                .image_rect
+                .map(|rect| (rect.width as f32, rect.height as f32))
+                .unwrap_or((tileset.tile_width as f32, tileset.tile_height as f32));
+            if width == 0.0 {
+                width = tile_width;
+            }
+            if height == 0.0 {
+                height = tile_height;
+            }
+            if width < 0.0 || height < 0.0 {
+                return None;
+            }
         }
 
         use ObjectAlignment::*;
-        let (anchor_x, anchor_y) = match self
-            .get_tile()
-            .map(|tile| tile.get_tileset().object_alignment)
-        {
-            None | Some(TopLeft) => (0.0, 0.0),
-            Some(Top) => (0.5, 0.0),
-            Some(TopRight) => (1.0, 0.0),
-            Some(Left) => (0.0, 0.5),
-            Some(Center) => (0.5, 0.5),
-            Some(Right) => (1.0, 0.5),
-            Some(BottomLeft) => (0.0, 1.0),
-            Some(Bottom) => (0.5, 1.0),
-            Some(BottomRight) => (1.0, 1.0),
-            Some(Unspecified) if self.map.orientation == Orientation::Isometric => (0.5, 1.0),
-            Some(Unspecified) => (0.0, 1.0),
+        let (anchor_x, anchor_y) = match tileset.object_alignment {
+            TopLeft => (0.0, 0.0),
+            Top => (0.5, 0.0),
+            TopRight => (1.0, 0.0),
+            Left => (0.0, 0.5),
+            Center => (0.5, 0.5),
+            Right => (1.0, 0.5),
+            BottomLeft => (0.0, 1.0),
+            Bottom => (0.5, 1.0),
+            BottomRight => (1.0, 1.0),
+            Unspecified if self.map.orientation == Orientation::Isometric => (0.5, 1.0),
+            Unspecified => (0.0, 1.0),
         };
         Some(ObjectBounds {
             min_x: -anchor_x * width,
