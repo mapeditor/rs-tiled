@@ -33,6 +33,13 @@ fn main() {
 ```
 
 ## FAQ
+
+### When should I use tile data or its wrapper?
+
+Use [`get_tile_data(x, y)`](https://docs.rs/tiled/latest/tiled/struct.FiniteTileLayerData.html#method.get_tile_data)
+to read a cell's tile ID and flip flags. Use [`get_tile(x, y)`](https://docs.rs/tiled/latest/tiled/struct.FiniteTileLayer.html#method.get_tile)
+when you also need to look up its tileset or tile definition.
+
 ### How do I embed a map into my executable? / How do I read a file from anywhere else that isn't the filesystem's OS?
 The crate does all of its reading through the `read_from` function of the [`ResourceReader`](https://docs.rs/tiled/latest/tiled/trait.ResourceReader.html) that you create the loader with. By default, this reader is set to [`FilesystemResourceReader`](https://docs.rs/tiled/latest/tiled/struct.FilesystemResourceReader.html) and all files are read through the OS's filesystem. You can however change this.
 
