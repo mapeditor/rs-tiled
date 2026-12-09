@@ -1,7 +1,7 @@
 use std::{fmt::Write, hint::black_box, io::Cursor, path::Path, time::Duration};
 
 use criterion::{Criterion, criterion_group, criterion_main};
-use tiled::{ChunkData, Loader, Map, TileLayer};
+use tiled::{ChunkData, Loader, Map, RenderOrder, TileBounds, TileLayer};
 
 const SIZE: i32 = 128;
 
@@ -117,5 +117,94 @@ fn bench_tile_iteration(c: &mut Criterion) {
     }
 }
 
-criterion_group!(benches, bench_tile_iteration);
+fn viewport_fixture(distant_chunks: usize) -> Map {
+    let mut xml = String::from(
+        r#"<map version="1.4" orientation="orthogonal" width="0" height="0"
+             tilewidth="8" tileheight="8" infinite="1">
+        <tileset firstgid="1" name="tiles" tilewidth="8" tileheight="8" columns="1"
+                 tilecount="1"><image source="tile.png" width="8" height="8"/></tileset>
+        <layer width="0" height="0"><data encoding="csv">"#,
+    );
+    let cells = "1,".repeat(255) + "1";
+    let mut chunk = |x, y| {
+        write!(
+            xml,
+            r#"<chunk x="{x}" y="{y}" width="16" height="16">{cells}</chunk>"#
+        )
+        .unwrap();
+    };
+    for y in [-16, 0, 16] {
+        for x in [-16, 0, 16] {
+            chunk(x, y);
+        }
+    }
+    for i in 0..distant_chunks {
+        chunk(4096 + 16 * (i % 64) as i32, 4096 + 16 * (i / 64) as i32);
+    }
+    xml.push_str("</data></layer></map>");
+    Loader::with_reader(|_: &Path| Ok::<_, std::io::Error>(Cursor::new(xml.as_bytes())))
+        .load_tmx_map("viewport.tmx")
+        .unwrap()
+}
+
+fn bench_viewport(c: &mut Criterion) {
+    let bounds = TileBounds::new((-8, -8), (23, 23));
+    let mut group = c.benchmark_group("viewport_32x32");
+    group.sample_size(20);
+    group.warm_up_time(Duration::from_millis(500));
+    group.measurement_time(Duration::from_secs(1));
+    for distant in [0, 256, 4096] {
+        let map = viewport_fixture(distant);
+        let layer = map.get_layer(0).unwrap().as_tile_layer().unwrap();
+        let TileLayer::Infinite(infinite) = &layer else {
+            unreachable!();
+        };
+        let bounded = |layer: &TileLayer<'_>| {
+            layer
+                .tiles_in(bounds, RenderOrder::RightDown)
+                .map(|((x, y), tile)| checksum(x, y, tile.id()))
+                .sum::<i64>()
+        };
+        let whole_filtered = |infinite: &tiled::InfiniteTileLayer<'_>| {
+            infinite
+                .tiles()
+                .filter(|&((x, y), _)| {
+                    (bounds.min.0..=bounds.max.0).contains(&x)
+                        && (bounds.min.1..=bounds.max.1).contains(&y)
+                })
+                .map(|((x, y), tile)| checksum(x, y, tile.id()))
+                .sum::<i64>()
+        };
+        let points = |layer: &TileLayer<'_>| {
+            (bounds.min.1..=bounds.max.1)
+                .flat_map(|y| {
+                    (bounds.min.0..=bounds.max.0).filter_map(move |x| {
+                        layer.get_tile(x, y).map(|tile| checksum(x, y, tile.id()))
+                    })
+                })
+                .sum::<i64>()
+        };
+        assert_eq!(layer.tiles_in(bounds, RenderOrder::RightDown).count(), 1024);
+        assert_eq!(bounded(&layer), whole_filtered(infinite));
+        assert_eq!(bounded(&layer), points(&layer));
+        group.bench_with_input(
+            criterion::BenchmarkId::new("bounded", distant),
+            &layer,
+            |b, l| b.iter(|| black_box(bounded(black_box(l)))),
+        );
+        group.bench_with_input(
+            criterion::BenchmarkId::new("point_lookup", distant),
+            &layer,
+            |b, l| b.iter(|| black_box(points(black_box(l)))),
+        );
+        group.bench_with_input(
+            criterion::BenchmarkId::new("filter_whole_layer", distant),
+            infinite,
+            |b, l| b.iter(|| black_box(whole_filtered(black_box(l)))),
+        );
+    }
+    group.finish();
+}
+
+criterion_group!(benches, bench_tile_iteration, bench_viewport);
 criterion_main!(benches);
