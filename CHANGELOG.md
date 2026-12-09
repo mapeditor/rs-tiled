@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Added
+- Added `Loader::load_map` and `Loader::load_tileset`, with Tiled JSON support
+  available through the optional `json` feature. Use `Loader::load_json_map`
+  or `Loader::load_json_tileset` to read JSON regardless of the extension. (#108)
+
+### Changed
+- Zstandard compression support is now opt-in. Enable the `zstd` Cargo feature
+  to keep loading Zstandard-compressed maps.
+
+### Removed
+- Removed the `wasm` Cargo feature. Drop it from your dependency declaration.
+
 ## [0.16.1]
 ### Added
 - Exposed the TMX layer lock flag as `LayerData::locked`.

@@ -38,14 +38,17 @@ fn test_gzip_and_zlib_encoded_and_raw_are_the_same() {
     let z = loader.load_tmx_map("assets/tiled_base64_zlib.tmx").unwrap();
     let g = loader.load_tmx_map("assets/tiled_base64_gzip.tmx").unwrap();
     let r = loader.load_tmx_map("assets/tiled_base64.tmx").unwrap();
-    let zstd = loader
-        .load_tmx_map("assets/tiled_base64_zstandard.tmx")
-        .unwrap();
     let c = Loader::new().load_tmx_map("assets/tiled_csv.tmx").unwrap();
     compare_everything_but_sources(&z, &g);
     compare_everything_but_sources(&z, &r);
     compare_everything_but_sources(&z, &c);
-    compare_everything_but_sources(&z, &zstd);
+    #[cfg(feature = "zstd")]
+    {
+        let zstd = loader
+            .load_tmx_map("assets/tiled_base64_zstandard.tmx")
+            .unwrap();
+        compare_everything_but_sources(&z, &zstd);
+    }
 
     let layer = as_finite(c.get_layer(0).unwrap().as_tile_layer().unwrap());
     {
