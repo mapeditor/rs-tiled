@@ -1,8 +1,7 @@
 use std::{collections::HashMap, path::Path, sync::Arc};
 
 use crate::{
-    Color, Gid, MapTilesetGid, ObjectAlignment, Orientation, ResourceCache, ResourceReader, Tile,
-    TileId, Tileset,
+    Color, Gid, MapTilesetGid, ResourceCache, ResourceReader, Tile, TileId, Tileset,
     error::{Error, Result},
     properties::{Properties, parse_properties},
     template::Template,
@@ -714,20 +713,7 @@ impl<'map> Object<'map> {
             }
         }
 
-        use ObjectAlignment::*;
-        let (anchor_x, anchor_y) = match tileset.object_alignment {
-            TopLeft => (0.0, 0.0),
-            Top => (0.5, 0.0),
-            TopRight => (1.0, 0.0),
-            Left => (0.0, 0.5),
-            Center => (0.5, 0.5),
-            Right => (1.0, 0.5),
-            BottomLeft => (0.0, 1.0),
-            Bottom => (0.5, 1.0),
-            BottomRight => (1.0, 1.0),
-            Unspecified if self.map.orientation == Orientation::Isometric => (0.5, 1.0),
-            Unspecified => (0.0, 1.0),
-        };
+        let (anchor_x, anchor_y) = tileset.object_alignment.anchor(self.map.orientation);
         ObjectBounds {
             min_x: -anchor_x * width,
             min_y: -anchor_y * height,
