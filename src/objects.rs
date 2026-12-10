@@ -174,9 +174,8 @@ impl ObjectShape {
     /// collision shapes. It does not resolve tile size or alignment; use
     /// [`Object::local_bounding_rect`] for map-backed tile objects.
     ///
-    /// Returns `None` for empty paths, non-finite coordinates, negative
-    /// dimensions, or spans that cannot be represented as finite `f32`s.
-    pub fn local_bounding_rect(&self) -> Option<ObjectBounds> {
+    /// An empty polygon or polyline has zero-sized bounds at the origin.
+    pub fn local_bounding_rect(&self) -> ObjectBounds {
         let (width, height) = match self {
             Self::Polygon { points } | Self::Polyline { points } => {
                 return ObjectBounds::from_points(points);
@@ -187,16 +186,13 @@ impl ObjectShape {
             | Self::Text { width, height, .. } => (*width, *height),
             Self::Point(..) => (0.0, 0.0),
         };
-        if !width.is_finite() || !height.is_finite() || width < 0.0 || height < 0.0 {
-            return None;
-        }
 
-        Some(ObjectBounds {
+        ObjectBounds {
             min_x: 0.0,
             min_y: 0.0,
             max_x: width,
             max_y: height,
-        })
+        }
     }
 }
 
@@ -634,28 +630,22 @@ impl ObjectBounds {
         self.max_y - self.min_y
     }
 
-    fn from_points(points: &[(f32, f32)]) -> Option<Self> {
-        let (&(x, y), rest) = points.split_first()?;
-        if !x.is_finite() || !y.is_finite() {
-            return None;
-        }
+    fn from_points(points: &[(f32, f32)]) -> Self {
+        let mut points = points.iter().copied();
+        let (x, y) = points.next().unwrap_or_default();
         let mut bounds = Self {
             min_x: x,
             min_y: y,
             max_x: x,
             max_y: y,
         };
-        for &(x, y) in rest {
-            if !x.is_finite() || !y.is_finite() {
-                return None;
-            }
+        for (x, y) in points {
             bounds.min_x = bounds.min_x.min(x);
             bounds.min_y = bounds.min_y.min(y);
             bounds.max_x = bounds.max_x.max(x);
             bounds.max_y = bounds.max_y.max(y);
         }
-        // Finite extrema can still have a span larger than f32 can represent.
-        (bounds.width().is_finite() && bounds.height().is_finite()).then_some(bounds)
+        bounds
     }
 }
 
@@ -674,10 +664,8 @@ impl<'map> Object<'map> {
     /// orientation-dependent default, determines where that rectangle starts.
     /// This does not measure rendered pixels, tile drawing offsets, or text glyphs.
     ///
-    /// Returns `None` for empty paths, non-finite coordinates, negative dimensions,
-    /// or a span that cannot be represented as a finite `f32`. A point has a
-    /// zero-sized rectangle. Polygon and polyline bounds are computed in one
-    /// pass over their vertices, without allocating.
+    /// Points and empty paths have zero-sized bounds at the origin. Polygon and polyline
+    /// bounds are computed in one pass over their vertices, without allocating.
     ///
     /// # Example
     ///
@@ -692,20 +680,20 @@ impl<'map> Object<'map> {
     /// # let layer = map.get_layer(0).unwrap().as_object_layer().unwrap();
     /// # let object = layer.objects().next().unwrap();
     /// // The declared rectangle is 12 × 8, even if positioned or rotated in a map.
-    /// let bounds = object.local_bounding_rect().unwrap();
+    /// let bounds = object.local_bounding_rect();
     /// assert_eq!((bounds.min_x, bounds.min_y), (0.0, 0.0));
     /// assert_eq!((bounds.width(), bounds.height()), (12.0, 8.0));
     /// ```
-    pub fn local_bounding_rect(&self) -> Option<ObjectBounds> {
-        let bounds = self.shape.local_bounding_rect()?;
+    pub fn local_bounding_rect(&self) -> ObjectBounds {
+        let bounds = self.shape.local_bounding_rect();
         let Some(tile) = self.get_tile() else {
-            return Some(bounds);
+            return bounds;
         };
         if matches!(
             self.shape,
             ObjectShape::Polygon { .. } | ObjectShape::Polyline { .. } | ObjectShape::Point(..)
         ) {
-            return Some(bounds);
+            return bounds;
         }
 
         let tileset = tile.get_tileset();
@@ -724,9 +712,6 @@ impl<'map> Object<'map> {
             if height == 0.0 {
                 height = tile_height;
             }
-            if width < 0.0 || height < 0.0 {
-                return None;
-            }
         }
 
         use ObjectAlignment::*;
@@ -743,12 +728,12 @@ impl<'map> Object<'map> {
             Unspecified if self.map.orientation == Orientation::Isometric => (0.5, 1.0),
             Unspecified => (0.0, 1.0),
         };
-        Some(ObjectBounds {
+        ObjectBounds {
             min_x: -anchor_x * width,
             min_y: -anchor_y * height,
             max_x: (1.0 - anchor_x) * width,
             max_y: (1.0 - anchor_y) * height,
-        })
+        }
     }
 
     /// Returns the tile that the object is using as image, if any.

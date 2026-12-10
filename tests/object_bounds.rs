@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use tiled::{Loader, Map, ObjectBounds};
+use tiled::{Loader, Map, ObjectBounds, ObjectShape};
 
 fn load_map(orientation: &str, tilesets: &str, objects: &str) -> Map {
     let xml = format!(
@@ -15,7 +15,7 @@ fn load_map(orientation: &str, tilesets: &str, objects: &str) -> Map {
         .unwrap()
 }
 
-fn bounds(map: &Map) -> Vec<Option<ObjectBounds>> {
+fn bounds(map: &Map) -> Vec<ObjectBounds> {
     map.get_layer(0)
         .unwrap()
         .as_object_layer()
@@ -25,13 +25,13 @@ fn bounds(map: &Map) -> Vec<Option<ObjectBounds>> {
         .collect()
 }
 
-fn rect(min_x: f32, min_y: f32, max_x: f32, max_y: f32) -> Option<ObjectBounds> {
-    Some(ObjectBounds {
+fn rect(min_x: f32, min_y: f32, max_x: f32, max_y: f32) -> ObjectBounds {
+    ObjectBounds {
         min_x,
         min_y,
         max_x,
         max_y,
-    })
+    }
 }
 
 #[test]
@@ -62,35 +62,26 @@ fn bounds_use_local_geometry_not_object_or_layer_transforms() {
             rect(-3.0, 7.0, -3.0, 7.0),
         ]
     );
-    let polygon = actual[5].unwrap();
+    let polygon = actual[5];
     assert_eq!((polygon.width(), polygon.height()), (6.0, 12.0));
 }
 
 #[test]
-fn rejects_non_finite_vertices_and_invalid_dimensions() {
-    let map = load_map(
-        "orthogonal",
-        "",
-        r#"<object id="1"><polygon points="0,0 2,NaN 3,4"/></object>
-           <object id="2"><polyline points="inf,2 0,0"/></object>
-           <object id="3" width="-4" height="8"/>
-           <object id="4" width="4" height="inf"/>"#,
-    );
-    assert_eq!(bounds(&map), [None; 4]);
+fn empty_paths_have_zero_bounds_at_the_origin() {
+    for shape in [
+        ObjectShape::Polygon { points: vec![] },
+        ObjectShape::Polyline { points: vec![] },
+    ] {
+        assert_eq!(shape.local_bounding_rect(), rect(0.0, 0.0, 0.0, 0.0));
+    }
 }
 
 #[test]
-fn rejects_finite_vertices_when_the_span_overflows() {
-    let map = load_map(
-        "orthogonal",
-        "",
-        r#"<object id="1"><polygon points="-3e38,0 3e38,1 0,2"/></object>
-           <object id="2"><polyline points="0,-3e38 1,3e38"/></object>
-           <object id="3"><polyline points="0,0 3e38,1"/></object>"#,
-    );
-    let actual = bounds(&map);
-    assert_eq!(actual, [None, None, rect(0.0, 0.0, 3e38, 1.0)]);
-    assert!(actual[2].unwrap().width().is_finite());
+fn polygon_preserves_extrema_when_the_span_overflows() {
+    let shape = ObjectShape::Polygon {
+        points: vec![(-3e38, 0.0), (3e38, 1.0), (0.0, 2.0)],
+    };
+    assert_eq!(shape.local_bounding_rect(), rect(-3e38, 0.0, 3e38, 2.0));
 }
 
 #[test]
