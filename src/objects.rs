@@ -665,7 +665,7 @@ impl<'map> Object<'map> {
     /// This does not measure rendered pixels, tile drawing offsets, or text glyphs.
     ///
     /// Points and empty paths have zero-sized bounds at the origin. Polygon and polyline
-    /// bounds are computed in one pass over their vertices, without allocating.
+    /// bounds are computed in one pass over their vertices.
     ///
     /// # Example
     ///
