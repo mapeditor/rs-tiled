@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- Added `Map::tile_gid` and `LayerTile::gid` for map-local tile IDs without placement flags. (#312)
 - Added `Loader::load_map` and `Loader::load_tileset`, with Tiled JSON support
   available through the optional `json` feature. Use `Loader::load_json_map`
   or `Loader::load_json_tileset` to read JSON regardless of the extension. (#108)
@@ -14,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Zstandard compression support is now opt-in. Enable the `zstd` Cargo feature
   to keep loading Zstandard-compressed maps.
+
+### Fixed
+- Tile-layer lookup ignores the hexagonal 120-degree rotation bit when resolving tile IDs.
 
 ### Removed
 - Removed the `wasm` Cargo feature. Drop it from your dependency declaration.
