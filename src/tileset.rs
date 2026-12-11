@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use crate::error::{Error, Result};
 use crate::image::Image;
 use crate::properties::{Properties, parse_properties};
-use crate::tile::TileData;
+use crate::tile::{ImageRect, TileData};
 use crate::{
     Gid, InvalidTilesetError, ResourceCache, ResourceReader, Tile, TileId,
     util::{get_attrs, parse_tag},
@@ -323,6 +323,68 @@ impl Tileset {
     #[inline]
     pub fn get_tile(&self, id: TileId) -> Option<Tile<'_>> {
         self.tiles.get(id).map(|data| Tile::new(self, data))
+    }
+
+    /// Returns the source image and its pixel rectangle for a tileset-local tile ID.
+    ///
+    /// The rectangle is measured from the image's top-left corner and accounts
+    /// for sheet margins and spacing, or an image-collection tile's crop.
+    /// This does not apply layer tile flip flags or load the image file.
+    ///
+    /// The rectangle can extend beyond the declared image dimensions.
+    /// Returns `None` for a missing, empty, negative, or unrepresentable rectangle.
+    pub fn tile_image_rect(&self, id: TileId) -> Option<(&Image, ImageRect)> {
+        let (image, rect) = if let Some(image) = &self.image {
+            if id >= self.tiles.sheet_count || self.columns == 0 {
+                return None;
+            }
+            let spacing = i64::from(self.spacing);
+            let margin = i64::from(self.margin);
+            let width = i64::from(self.tile_width);
+            let height = i64::from(self.tile_height);
+            let x = i64::from(id % self.columns)
+                .checked_mul(width + spacing)?
+                .checked_add(margin)?;
+            let y = i64::from(id / self.columns)
+                .checked_mul(height + spacing)?
+                .checked_add(margin)?;
+            let rect = ImageRect {
+                x: i32::try_from(x).ok()?,
+                y: i32::try_from(y).ok()?,
+                width: i32::try_from(self.tile_width).ok()?,
+                height: i32::try_from(self.tile_height).ok()?,
+            };
+            (image, rect)
+        } else {
+            let tile = self.tiles.get(id)?;
+            (tile.image.as_ref()?, tile.image_rect?)
+        };
+        if rect.x < 0 || rect.y < 0 || rect.width <= 0 || rect.height <= 0 {
+            return None;
+        }
+        Some((image, rect))
+    }
+
+    /// Returns the source image and normalized texture coordinates for a tile.
+    /// The coordinates give the top-left corner followed by the bottom-right corner.
+    ///
+    /// The origin is the top-left of the source image, with U increasing to
+    /// the right and V downwards. Layer tile flip flags are not applied.
+    ///
+    /// Returns `None` if the tile has no valid image region or either image
+    /// dimension is missing or nonpositive. Rectangles extending beyond the
+    /// image produce coordinates outside `[0, 1]`.
+    pub fn tile_uvs(&self, id: TileId) -> Option<(&Image, [[f32; 2]; 2])> {
+        let (image, rect) = self.tile_image_rect(id)?;
+        if image.width <= 0 || image.height <= 0 {
+            return None;
+        }
+        let (x, y) = (f64::from(rect.x), f64::from(rect.y));
+        let right = x + f64::from(rect.width);
+        let bottom = y + f64::from(rect.height);
+        let u = |pixel: f64| (pixel / f64::from(image.width)) as f32;
+        let v = |pixel: f64| (pixel / f64::from(image.height)) as f32;
+        Some((image, [[u(x), v(y)], [u(right), v(bottom)]]))
     }
 
     /// Iterates through the tiles from this tileset.
