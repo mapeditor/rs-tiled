@@ -3,7 +3,8 @@ use std::path::Path;
 
 use quick_xml::Reader;
 
-use crate::{Error, Map, ResourceCache, ResourceReader, Result, util::parse_root_element};
+use super::util::parse_root_element;
+use crate::{Error, Map, ResourceCache, ResourceReader, Result};
 
 pub fn parse_map(
     path: &Path,

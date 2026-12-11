@@ -1,3 +1,5 @@
+#![cfg(feature = "xml")]
+
 use std::{io::Cursor, path::Path};
 
 use tiled::Loader;

@@ -16,6 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Zstandard compression support is now opt-in. Enable the `zstd` Cargo feature
   to keep loading Zstandard-compressed maps.
+- XML loading and the `quick-xml` dependency now require the default `xml`
+  feature. If you use `default-features = false`, enable `xml` explicitly
+  to keep loading TMX maps, TSX tilesets and TX templates.
 
 ### Removed
 - Removed the `wasm` Cargo feature. Drop it from your dependency declaration.

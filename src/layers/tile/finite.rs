@@ -1,8 +1,11 @@
+use crate::{LayerTile, LayerTileData, util::map_wrapper};
+#[cfg(feature = "xml")]
 use crate::{
-    LayerTile, LayerTileData, MapTilesetGid, Result,
-    util::{get_attrs, map_wrapper},
+    MapTilesetGid, Result,
+    parse::xml::util::{XmlElement, get_attrs},
 };
 
+#[cfg(feature = "xml")]
 use super::util::parse_data_line;
 
 /// The raw data of a [`FiniteTileLayer`]. Does not include a reference to its parent [`Map`](crate::Map).
@@ -36,8 +39,9 @@ impl FiniteTileLayerData {
         self.height
     }
 
+    #[cfg(feature = "xml")]
     pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         width: u32,
         height: u32,
         tilesets: &[MapTilesetGid],
@@ -82,11 +86,13 @@ impl<'map> FiniteTileLayer<'map> {
     /// If the tileset lacks the tile definition, [`LayerTile::get_tile`] returns [`None`].
     ///
     /// ```
+    /// # #[cfg(feature = "xml")] {
     /// # let map = tiled::Loader::new().load_tmx_map("assets/tiled_flipped.tmx").unwrap();
     /// # let tiled::TileLayer::Finite(layer) = map.get_layer(0).unwrap().as_tile_layer().unwrap() else { unreachable!() };
     /// let placed = layer.get_tile(0, 0).unwrap();
     /// assert_eq!((placed.id(), placed.flip_h), (2, true));
     /// assert_eq!(placed.get_tileset().name, "tilesheet");
+    /// # }
     /// ```
     #[inline]
     pub fn get_tile(&self, x: i32, y: i32) -> Option<LayerTile<'map>> {

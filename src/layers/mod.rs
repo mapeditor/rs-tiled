@@ -1,9 +1,9 @@
+#[cfg(feature = "xml")]
 use std::{path::Path, sync::Arc};
 
-use crate::{
-    Color, Map, MapTilesetGid, ResourceCache, ResourceReader, Tileset, error::Result,
-    properties::Properties, util::*,
-};
+use crate::{Color, Map, Properties, util::map_wrapper};
+#[cfg(feature = "xml")]
+use crate::{MapTilesetGid, ResourceCache, ResourceReader, Result, Tileset, parse::xml::util::*};
 
 mod image;
 pub use image::*;
@@ -23,6 +23,7 @@ pub(crate) enum LayerDataType {
 }
 
 #[derive(Clone, Copy)]
+#[cfg(feature = "xml")]
 pub(crate) enum LayerTag {
     Tiles,
     Objects,
@@ -72,8 +73,9 @@ impl LayerData {
     }
 
     #[allow(clippy::too_many_arguments)]
+    #[cfg(feature = "xml")]
     pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         tag: LayerTag,
         infinite: bool,
         map_path: &Path,

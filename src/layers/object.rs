@@ -1,9 +1,12 @@
+#[cfg(feature = "xml")]
 use std::{collections::HashMap, path::Path, sync::Arc};
 
+use crate::{Color, Object, ObjectData, util::map_wrapper};
+#[cfg(feature = "xml")]
 use crate::{
-    Color, MapTilesetGid, Object, ObjectData, Properties, ResourceCache, ResourceReader, Result,
-    Tileset, parse_properties,
-    util::{get_attrs, map_wrapper, parse_tag},
+    MapTilesetGid, Properties, ResourceCache, ResourceReader, Result, Tileset,
+    parse::xml::util::{XmlElement, get_attrs, parse_tag},
+    parse_properties,
 };
 
 /// The order in which the objects of an object layer are drawn.
@@ -69,8 +72,9 @@ pub struct ObjectLayerData {
 impl ObjectLayerData {
     /// If it is known that there are no objects with tile images in it (i.e. collision data)
     /// then we can pass in [`None`] as the tilesets
+    #[cfg(feature = "xml")]
     pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         tilesets: Option<&[MapTilesetGid]>,
         for_tileset: Option<Arc<Tileset>>,
         // path_relative_to is a directory to which all other files are relative to
@@ -137,6 +141,8 @@ impl<'map> ObjectLayer<'map> {
     /// # use tiled::Loader;
     /// use tiled::Object;
     ///
+    /// # #[cfg(not(feature = "xml"))] fn main() {}
+    /// # #[cfg(feature = "xml")]
     /// # fn main() {
     /// # let map = Loader::new()
     /// #     .load_tmx_map("assets/tiled_group_layers.tmx")
