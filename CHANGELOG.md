@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- Exposed the hexagonal 120-degree rotation flag as `rotate_hex_120` on layer
+  tiles and tile objects, and excluded it from tile ID lookup.
 - Added `Loader::load_map` and `Loader::load_tileset`, with Tiled JSON support
   available through the optional `json` feature. Use `Loader::load_json_map`
   or `Loader::load_json_tileset` to read JSON regardless of the extension. (#108)
