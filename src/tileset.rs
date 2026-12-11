@@ -386,16 +386,17 @@ impl Tileset {
     /// The corner order is unchanged. This does not apply layer tile flip flags.
     ///
     /// Returns `None` if the tile has no valid image region or either image
-    /// dimension is unknown, or if the rectangle extends outside the image.
+    /// dimension is missing or nonpositive. Rectangles extending beyond the
+    /// image produce coordinates outside `[0, 1]`.
     pub fn tile_uvs(&self, id: TileId, flip_y: bool) -> Option<(&Image, [[f32; 2]; 2])> {
         let (image, rect) = self.tile_image_rect(id)?;
+        if image.width <= 0 || image.height <= 0 {
+            return None;
+        }
         let (x, y) = (i64::from(rect.x), i64::from(rect.y));
         let right = x + i64::from(rect.width);
         let bottom = y + i64::from(rect.height);
         let image_height = i64::from(image.height);
-        if right > i64::from(image.width) || bottom > image_height {
-            return None;
-        }
         let u = |pixel: i64| (pixel as f64 / f64::from(image.width)) as f32;
         let v = |pixel: i64| {
             // Reflect in integer pixels first to avoid losing small distances

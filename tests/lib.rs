@@ -947,8 +947,8 @@ fn tile_image_rect_with_optional_json_image_dimensions() {
         ("", false),
         (r#", "imagewidth": 16"#, false),
         (r#", "imageheight": 8"#, false),
-        (r#", "imagewidth": 15, "imageheight": 8"#, false),
-        (r#", "imagewidth": 16, "imageheight": 7"#, false),
+        (r#", "imagewidth": -1, "imageheight": 8"#, false),
+        (r#", "imagewidth": 16, "imageheight": -1"#, false),
         (r#", "imagewidth": 16, "imageheight": 8"#, true),
     ] {
         let json = format!(
@@ -1055,8 +1055,18 @@ fn tile_uvs_for_sparse_image_collection() {
         Some([[0.0, 0.0], [1.0, 1.0]])
     );
     assert_eq!(collection.tile_uvs(1, false), None);
-    assert_eq!(collection.tile_uvs(11, false), None);
-    assert_eq!(collection.tile_uvs(12, false), None);
+    assert_eq!(
+        collection.tile_uvs(11, false).unwrap().1,
+        [[0.75, 0.0], [1.25, 1.0]]
+    );
+    assert_eq!(
+        collection.tile_uvs(12, false).unwrap().1,
+        [[0.0, 0.875], [1.0, 1.125]]
+    );
+    assert_eq!(
+        collection.tile_uvs(12, true).unwrap().1,
+        [[0.0, 0.125], [1.0, -0.125]]
+    );
     assert_eq!(collection.tile_uvs(13, false), None);
 }
 
