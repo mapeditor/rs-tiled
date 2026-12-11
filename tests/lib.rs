@@ -943,7 +943,7 @@ fn tilesets_without_tilecount_or_columns() {
 #[cfg(feature = "json")]
 #[test]
 fn tile_image_rect_with_optional_json_image_dimensions() {
-    for (dimensions, expected_region, expected_uvs) in [
+    for (dimensions, expected_rect, expected_uvs) in [
         ("", true, false),
         (r#", "imagewidth": 16"#, true, false),
         (r#", "imageheight": 8"#, true, false),
@@ -963,7 +963,7 @@ fn tile_image_rect_with_optional_json_image_dimensions() {
             sheet
                 .tile_image_rect(1)
                 .map(|(_, rect)| (rect.x, rect.y, rect.width, rect.height)),
-            expected_region.then_some((8, 0, 8, 8)),
+            expected_rect.then_some((8, 0, 8, 8)),
             "dimensions: {dimensions:?}"
         );
         assert_eq!(
@@ -989,12 +989,9 @@ fn tile_uvs_for_spritesheet_with_margin_and_spacing() {
     let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
     let mut sheet = loader.load_tsx_tileset("sheet.tsx").unwrap();
 
-    let (image, region) = sheet.tile_image_rect(3).unwrap();
+    let (image, rect) = sheet.tile_image_rect(3).unwrap();
     assert!(std::ptr::eq(image, sheet.image.as_ref().unwrap()));
-    assert_eq!(
-        (region.x, region.y, region.width, region.height),
-        (12, 8, 8, 4)
-    );
+    assert_eq!((rect.x, rect.y, rect.width, rect.height), (12, 8, 8, 4));
     assert!(sheet.tile_image_rect(4).is_none());
     assert!(sheet.tile_image_rect(9).is_none());
 
@@ -1028,18 +1025,15 @@ fn tile_uvs_for_sparse_image_collection() {
             <image source="too-short.png" width="8" height="8"/>
         </tile>
         <tile id="13" width="0">
-            <image source="empty-region.png" width="8" height="8"/>
+            <image source="empty-rect.png" width="8" height="8"/>
         </tile>
     </tileset>"#;
     let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
     let collection = loader.load_tsx_tileset("collection.tsx").unwrap();
 
-    let (image, region) = collection.tile_image_rect(2).unwrap();
+    let (image, rect) = collection.tile_image_rect(2).unwrap();
     assert!(image.source.ends_with("tile.png"));
-    assert_eq!(
-        (region.x, region.y, region.width, region.height),
-        (4, 2, 8, 4)
-    );
+    assert_eq!((rect.x, rect.y, rect.width, rect.height), (4, 2, 8, 4));
     for invalid in [1, 11, 12, 13] {
         assert!(collection.tile_image_rect(invalid).is_none());
     }

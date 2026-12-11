@@ -177,16 +177,16 @@ impl MapHandler {
                                     let offset_x = self.tile_width() as f32 / 2.0;
                                     let offset_y = self.tile_height() as f32 / 2.0;
 
-                                    let Some((_, region)) = ts.tile_image_rect(tile.id()) else {
+                                    let Some((_, rect)) = ts.tile_image_rect(tile.id()) else {
                                         continue;
                                     };
                                     let (texture_width, texture_height) =
                                         (ts_size.0 as f32, ts_size.1 as f32);
                                     let src = graphics::Rect::new(
-                                        region.x as f32 / texture_width,
-                                        region.y as f32 / texture_height,
-                                        region.width as f32 / texture_width,
-                                        region.height as f32 / texture_height,
+                                        rect.x as f32 / texture_width,
+                                        rect.y as f32 / texture_height,
+                                        rect.width as f32 / texture_width,
+                                        rect.height as f32 / texture_height,
                                     );
                                     let mut draw_param = DrawParam::default()
                                         .src(src)
