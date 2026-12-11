@@ -940,6 +940,45 @@ fn tilesets_without_tilecount_or_columns() {
     assert_eq!(layer.get_tile(1, 0).unwrap().id(), 7);
 }
 
+#[cfg(feature = "json")]
+#[test]
+fn tile_image_region_with_optional_json_image_dimensions() {
+    for (dimensions, expected_region, expected_uvs) in [
+        ("", true, false),
+        (r#", "imagewidth": 16"#, true, false),
+        (r#", "imageheight": 8"#, true, false),
+        (r#", "imagewidth": 15"#, false, false),
+        (r#", "imageheight": 7"#, false, false),
+        (r#", "imagewidth": 16, "imageheight": 8"#, true, true),
+    ] {
+        let json = format!(
+            r#"{{"name":"sheet","tilewidth":8,"tileheight":8,"tilecount":2,
+                 "columns":2,"image":"sheet.png"{dimensions}}}"#
+        );
+        let mut loader =
+            Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(json.as_bytes()));
+        let sheet = loader.load_json_tileset("sheet.tsj").unwrap();
+
+        assert_eq!(
+            sheet
+                .tile_image_region(1)
+                .map(|(_, rect)| (rect.x, rect.y, rect.width, rect.height)),
+            expected_region.then_some((8, 0, 8, 8)),
+            "dimensions: {dimensions:?}"
+        );
+        assert_eq!(
+            sheet.tile_uvs(1, false),
+            expected_uvs.then_some([[0.5, 0.0], [1.0, 1.0]]),
+            "dimensions: {dimensions:?}"
+        );
+        assert_eq!(
+            sheet.tile_uvs(1, true),
+            expected_uvs.then_some([[0.5, 1.0], [1.0, 0.0]]),
+            "dimensions: {dimensions:?}"
+        );
+    }
+}
+
 #[test]
 fn tile_uvs_for_spritesheet_with_margin_and_spacing() {
     let xml = br#"<tileset name="sheet" tilewidth="8" tileheight="4"

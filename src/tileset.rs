@@ -332,7 +332,8 @@ impl Tileset {
     /// This does not apply layer tile flip flags or load the image file.
     ///
     /// Returns `None` if the tile has no image region, or if the rectangle
-    /// is empty or falls outside the image's declared dimensions.
+    /// is empty or falls outside a known image dimension. An undeclared
+    /// image width or height is not checked.
     pub fn tile_image_region(&self, id: TileId) -> Option<(&Image, ImageRect)> {
         let (image, x, y, width, height) = if let Some(image) = &self.image {
             if id >= self.tiles.sheet_count || self.columns == 0 {
@@ -367,8 +368,8 @@ impl Tileset {
             || y < 0
             || width <= 0
             || height <= 0
-            || right > i64::from(image.width)
-            || bottom > i64::from(image.height)
+            || (image.width != 0 && right > i64::from(image.width))
+            || (image.height != 0 && bottom > i64::from(image.height))
         {
             return None;
         }
@@ -393,9 +394,13 @@ impl Tileset {
     /// and the top-left corner has the larger V coordinate (subject to rounding).
     /// The corner order is unchanged. This does not apply layer tile flip flags.
     ///
-    /// Returns `None` if the tile has no image region or the region is invalid.
+    /// Returns `None` if the tile has no valid image region or either image
+    /// dimension is unknown.
     pub fn tile_uvs(&self, id: TileId, flip_y: bool) -> Option<[[f32; 2]; 2]> {
         let (image, rect) = self.tile_image_region(id)?;
+        if image.width <= 0 || image.height <= 0 {
+            return None;
+        }
         let (x, y) = (i64::from(rect.x), i64::from(rect.y));
         let right = x + i64::from(rect.width);
         let bottom = y + i64::from(rect.height);
