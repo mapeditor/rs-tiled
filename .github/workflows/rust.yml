@@ -32,6 +32,41 @@ jobs:
     - name: Run tests
       run: cargo test --all-features --verbose
   
+  wasm:
+    runs-on: ubuntu-24.04
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7
+
+    - name: Get stable Rust toolchain with WebAssembly targets
+      uses: dtolnay/rust-toolchain@stable
+      with:
+        targets: wasm32-unknown-unknown, wasm32-wasip1
+
+    - name: Setup rust-cache
+      uses: Swatinem/rust-cache@v2
+
+    - name: Build library for WebAssembly
+      run: cargo build --lib --target wasm32-unknown-unknown --target wasm32-wasip1
+
+    - name: Install WASI SDK
+      run: |
+        cd "$RUNNER_TEMP"
+        curl --fail --silent --show-error --location --retry 3 \
+          https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz \
+          --output wasi-sdk.tar.gz
+        echo 'b761e3a0721dbae9c09a0059e5fdb2bf917d1b4a8a7b430fb3b5aafb0984b2c4  wasi-sdk.tar.gz' | sha256sum --check
+        mkdir wasi-sdk
+        tar -xzf wasi-sdk.tar.gz --strip-components=1 -C wasi-sdk
+
+    - name: Build library for WebAssembly with Zstandard
+      env:
+        CC: clang
+        CC_wasm32_wasip1: ${{ runner.temp }}/wasi-sdk/bin/clang
+        AR_wasm32_wasip1: ${{ runner.temp }}/wasi-sdk/bin/llvm-ar
+        WASI_SYSROOT: ${{ runner.temp }}/wasi-sdk/share/wasi-sysroot
+      run: cargo build --lib --features zstd --target wasm32-unknown-unknown --target wasm32-wasip1
+
   rustfmt:
     runs-on: ubuntu-24.04
     steps:

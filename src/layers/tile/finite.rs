@@ -8,10 +8,10 @@ use super::util::parse_data_line;
 /// The raw data of a [`FiniteTileLayer`]. Does not include a reference to its parent [`Map`](crate::Map).
 #[derive(PartialEq, Clone, Default)]
 pub struct FiniteTileLayerData {
-    width: u32,
-    height: u32,
+    pub(crate) width: u32,
+    pub(crate) height: u32,
     /// The tiles are arranged in rows.
-    tiles: Vec<Option<LayerTileData>>,
+    pub(crate) tiles: Vec<Option<LayerTileData>>,
 }
 
 impl std::fmt::Debug for FiniteTileLayerData {
@@ -59,11 +59,9 @@ impl FiniteTileLayerData {
         })
     }
 
-    /// Obtains the tile data present at the position given.
+    /// Returns the cell's placement data, or [`None`] for an empty or out-of-bounds cell.
     ///
-    /// If the position given is invalid or the position is empty, this function will return [`None`].
-    ///
-    /// If you want to get a [`Tile`](`crate::Tile`) instead, use [`FiniteTileLayer::get_tile()`].
+    /// Use [`FiniteTileLayer::get_tile`] to look up the tileset or tile definition.
     #[inline]
     pub fn get_tile_data(&self, x: i32, y: i32) -> Option<&LayerTileData> {
         if x < self.width as i32 && y < self.height as i32 && x >= 0 && y >= 0 {
@@ -80,9 +78,16 @@ map_wrapper!(
 );
 
 impl<'map> FiniteTileLayer<'map> {
-    /// Obtains the tile present at the position given.
+    /// Returns the placed tile with its map context, or [`None`] for an empty or out-of-bounds cell.
+    /// If the tileset lacks the tile definition, [`LayerTile::get_tile`] returns [`None`].
     ///
-    /// If the position given is invalid or the position is empty, this function will return [`None`].
+    /// ```
+    /// # let map = tiled::Loader::new().load_tmx_map("assets/tiled_flipped.tmx").unwrap();
+    /// # let tiled::TileLayer::Finite(layer) = map.get_layer(0).unwrap().as_tile_layer().unwrap() else { unreachable!() };
+    /// let placed = layer.get_tile(0, 0).unwrap();
+    /// assert_eq!((placed.id(), placed.flip_h), (2, true));
+    /// assert_eq!(placed.get_tileset().name, "tilesheet");
+    /// ```
     #[inline]
     pub fn get_tile(&self, x: i32, y: i32) -> Option<LayerTile<'map>> {
         self.data

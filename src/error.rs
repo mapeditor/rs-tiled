@@ -57,7 +57,9 @@ pub enum Error {
     CsvDecodingError(CsvDecodingError),
     /// An error occurred when parsing an XML file, such as a TMX or TSX file.
     XmlDecodingError(quick_xml::Error),
-    #[cfg(feature = "world")]
+    /// A JSON map, tileset or template was requested without the `json` feature.
+    JsonFeatureDisabled,
+    #[cfg(any(feature = "json", feature = "world"))]
     /// An error occurred when attempting to deserialize a JSON file.
     JsonDecodingError(serde_json::Error),
     #[cfg(feature = "world")]
@@ -131,7 +133,10 @@ impl fmt::Display for Error {
             Error::Base64DecodingError(e) => write!(fmt, "{}", e),
             Error::CsvDecodingError(e) => write!(fmt, "{}", e),
             Error::XmlDecodingError(e) => write!(fmt, "{}", e),
-            #[cfg(feature = "world")]
+            Error::JsonFeatureDisabled => {
+                write!(fmt, "Enable the `json` feature to load Tiled JSON files")
+            }
+            #[cfg(any(feature = "json", feature = "world"))]
             Error::JsonDecodingError(e) => write!(fmt, "{}", e),
             #[cfg(feature = "world")]
             Error::NoMatchFound { path } => {
@@ -193,6 +198,8 @@ impl std::error::Error for Error {
             Error::DecompressingError(e) => Some(e as &dyn std::error::Error),
             Error::Base64DecodingError(e) => Some(e as &dyn std::error::Error),
             Error::XmlDecodingError(e) => Some(e as &dyn std::error::Error),
+            #[cfg(any(feature = "json", feature = "world"))]
+            Error::JsonDecodingError(e) => Some(e),
             Error::ResourceLoadingError { err, .. } => Some(err.as_ref()),
             _ => None,
         }
