@@ -368,16 +368,13 @@ impl Tileset {
     /// Returns the source image and normalized texture coordinates for a tile.
     /// The coordinates give the top-left corner followed by the bottom-right corner.
     ///
-    /// The coordinates refer to the shared spritesheet or the tile's own image
-    /// for an image collection. When `flip_y` is false, the vertical origin is
-    /// at the top of the image. When it is true, the origin is at the bottom
-    /// and the top-left corner has the larger V coordinate (subject to rounding).
-    /// The corner order is unchanged. This does not apply layer tile flip flags.
+    /// The origin is the top-left of the source image, with U increasing to
+    /// the right and V downwards. Layer tile flip flags are not applied.
     ///
     /// Returns `None` if the tile has no valid image region or either image
     /// dimension is missing or nonpositive. Rectangles extending beyond the
     /// image produce coordinates outside `[0, 1]`.
-    pub fn tile_uvs(&self, id: TileId, flip_y: bool) -> Option<(&Image, [[f32; 2]; 2])> {
+    pub fn tile_uvs(&self, id: TileId) -> Option<(&Image, [[f32; 2]; 2])> {
         let (image, rect) = self.tile_image_rect(id)?;
         if image.width <= 0 || image.height <= 0 {
             return None;
@@ -385,13 +382,8 @@ impl Tileset {
         let (x, y) = (f64::from(rect.x), f64::from(rect.y));
         let right = x + f64::from(rect.width);
         let bottom = y + f64::from(rect.height);
-        let image_height = f64::from(image.height);
         let u = |pixel: f64| (pixel / f64::from(image.width)) as f32;
-        let v = |pixel: f64| {
-            // Reflect before normalizing to preserve small distances from the bottom.
-            let distance = if flip_y { image_height - pixel } else { pixel };
-            (distance / image_height) as f32
-        };
+        let v = |pixel: f64| (pixel / f64::from(image.height)) as f32;
         Some((image, [[u(x), v(y)], [u(right), v(bottom)]]))
     }
 

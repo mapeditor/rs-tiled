@@ -967,13 +967,8 @@ fn tile_image_rect_with_optional_json_image_dimensions() {
             "dimensions: {dimensions:?}"
         );
         assert_eq!(
-            sheet.tile_uvs(1, false).map(|(_, uvs)| uvs),
+            sheet.tile_uvs(1).map(|(_, uvs)| uvs),
             expected_uvs.then_some([[0.5, 0.0], [1.0, 1.0]]),
-            "dimensions: {dimensions:?}"
-        );
-        assert_eq!(
-            sheet.tile_uvs(1, true).map(|(_, uvs)| uvs),
-            expected_uvs.then_some([[0.5, 1.0], [1.0, 0.0]]),
             "dimensions: {dimensions:?}"
         );
     }
@@ -996,17 +991,13 @@ fn tile_uvs_for_spritesheet_with_margin_and_spacing() {
     assert!(sheet.tile_image_rect(9).is_none());
 
     assert_eq!(
-        sheet.tile_uvs(3, false),
+        sheet.tile_uvs(3),
         Some((image, [[0.375, 0.5], [0.625, 0.75]]))
     );
-    assert_eq!(
-        sheet.tile_uvs(3, true),
-        Some((image, [[0.375, 0.5], [0.625, 0.25]]))
-    );
-    assert_eq!(sheet.tile_uvs(4, false), None);
-    assert_eq!(sheet.tile_uvs(9, false), None);
+    assert_eq!(sheet.tile_uvs(4), None);
+    assert_eq!(sheet.tile_uvs(9), None);
     sheet.columns = 0;
-    assert_eq!(sheet.tile_uvs(0, false), None);
+    assert_eq!(sheet.tile_uvs(0), None);
 }
 
 #[test]
@@ -1043,31 +1034,23 @@ fn tile_uvs_for_sparse_image_collection() {
     }
 
     assert_eq!(
-        collection.tile_uvs(2, false),
+        collection.tile_uvs(2),
         Some((image, [[0.25, 0.25], [0.75, 0.75]]))
     );
     assert_eq!(
-        collection.tile_uvs(2, true),
-        Some((image, [[0.25, 0.75], [0.75, 0.25]]))
-    );
-    assert_eq!(
-        collection.tile_uvs(7, false).map(|(_, uvs)| uvs),
+        collection.tile_uvs(7).map(|(_, uvs)| uvs),
         Some([[0.0, 0.0], [1.0, 1.0]])
     );
-    assert_eq!(collection.tile_uvs(1, false), None);
+    assert_eq!(collection.tile_uvs(1), None);
     assert_eq!(
-        collection.tile_uvs(11, false).unwrap().1,
+        collection.tile_uvs(11).unwrap().1,
         [[0.75, 0.0], [1.25, 1.0]]
     );
     assert_eq!(
-        collection.tile_uvs(12, false).unwrap().1,
+        collection.tile_uvs(12).unwrap().1,
         [[0.0, 0.875], [1.0, 1.125]]
     );
-    assert_eq!(
-        collection.tile_uvs(12, true).unwrap().1,
-        [[0.0, 0.125], [1.0, -0.125]]
-    );
-    assert_eq!(collection.tile_uvs(13, false), None);
+    assert_eq!(collection.tile_uvs(13), None);
 }
 
 #[test]
@@ -1085,8 +1068,8 @@ fn tile_image_rects_distinguish_images_with_identical_uvs() {
     assert!(second_image.source.ends_with("second.png"));
     assert_eq!((first_rect.width, first_rect.height), (8, 16));
     assert_eq!((second_rect.width, second_rect.height), (16, 8));
-    let (first_source, first_uvs) = collection.tile_uvs(2, false).unwrap();
-    let (second_source, second_uvs) = collection.tile_uvs(7, false).unwrap();
+    let (first_source, first_uvs) = collection.tile_uvs(2).unwrap();
+    let (second_source, second_uvs) = collection.tile_uvs(7).unwrap();
     assert!(std::ptr::eq(first_source, first_image));
     assert!(std::ptr::eq(second_source, second_image));
     assert_eq!(first_uvs, second_uvs);
@@ -1181,23 +1164,5 @@ fn embedded_tileset_preserves_image_attribute_errors() {
     assert!(
         matches!(error, tiled::Error::MalformedAttributes(ref message) if message == "Missing attribute: width"),
         "{error}"
-    );
-}
-
-#[test]
-fn tile_uvs_bottom_origin_preserves_a_one_pixel_crop() {
-    let xml = br#"<tileset name="tall" tilewidth="1" tileheight="1" columns="0">
-        <tile id="0" x="0" y="33554431" width="1" height="1">
-            <image source="tile.png" width="1" height="33554432"/>
-        </tile>
-    </tileset>"#;
-    let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
-    let tileset = loader.load_tsx_tileset("tall.tsx").unwrap();
-
-    // A one-pixel UV distance from the bottom is exactly representable here.
-    let one_pixel = 1.0 / 33_554_432.0;
-    assert_eq!(
-        tileset.tile_uvs(0, true).map(|(_, uvs)| uvs),
-        Some([[0.0, one_pixel], [1.0, 0.0]])
     );
 }
