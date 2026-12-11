@@ -331,9 +331,8 @@ impl Tileset {
     /// for sheet margins and spacing, or an image-collection tile's crop.
     /// This does not apply layer tile flip flags or load the image file.
     ///
-    /// Returns `None` if the tile has no image region, or if the rectangle
-    /// is empty or falls outside a known image dimension. An undeclared
-    /// image width or height is not checked.
+    /// The rectangle can extend beyond the declared image dimensions.
+    /// Returns `None` for a missing, empty, negative, or unrepresentable rectangle.
     pub fn tile_image_rect(&self, id: TileId) -> Option<(&Image, ImageRect)> {
         let (image, x, y, width, height) = if let Some(image) = &self.image {
             if id >= self.tiles.sheet_count || self.columns == 0 {
@@ -362,15 +361,7 @@ impl Tileset {
                 i64::from(rect.height),
             )
         };
-        let right = x.checked_add(width)?;
-        let bottom = y.checked_add(height)?;
-        if x < 0
-            || y < 0
-            || width <= 0
-            || height <= 0
-            || (image.width != 0 && right > i64::from(image.width))
-            || (image.height != 0 && bottom > i64::from(image.height))
-        {
+        if x < 0 || y < 0 || width <= 0 || height <= 0 {
             return None;
         }
 
@@ -395,16 +386,16 @@ impl Tileset {
     /// The corner order is unchanged. This does not apply layer tile flip flags.
     ///
     /// Returns `None` if the tile has no valid image region or either image
-    /// dimension is unknown.
+    /// dimension is unknown, or if the rectangle extends outside the image.
     pub fn tile_uvs(&self, id: TileId, flip_y: bool) -> Option<(&Image, [[f32; 2]; 2])> {
         let (image, rect) = self.tile_image_rect(id)?;
-        if image.width <= 0 || image.height <= 0 {
-            return None;
-        }
         let (x, y) = (i64::from(rect.x), i64::from(rect.y));
         let right = x + i64::from(rect.width);
         let bottom = y + i64::from(rect.height);
         let image_height = i64::from(image.height);
+        if right > i64::from(image.width) || bottom > image_height {
+            return None;
+        }
         let u = |pixel: i64| (pixel as f64 / f64::from(image.width)) as f32;
         let v = |pixel: i64| {
             // Reflect in integer pixels first to avoid losing small distances

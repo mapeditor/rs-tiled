@@ -943,13 +943,13 @@ fn tilesets_without_tilecount_or_columns() {
 #[cfg(feature = "json")]
 #[test]
 fn tile_image_rect_with_optional_json_image_dimensions() {
-    for (dimensions, expected_rect, expected_uvs) in [
-        ("", true, false),
-        (r#", "imagewidth": 16"#, true, false),
-        (r#", "imageheight": 8"#, true, false),
-        (r#", "imagewidth": 15"#, false, false),
-        (r#", "imageheight": 7"#, false, false),
-        (r#", "imagewidth": 16, "imageheight": 8"#, true, true),
+    for (dimensions, expected_uvs) in [
+        ("", false),
+        (r#", "imagewidth": 16"#, false),
+        (r#", "imageheight": 8"#, false),
+        (r#", "imagewidth": 15, "imageheight": 8"#, false),
+        (r#", "imagewidth": 16, "imageheight": 7"#, false),
+        (r#", "imagewidth": 16, "imageheight": 8"#, true),
     ] {
         let json = format!(
             r#"{{"name":"sheet","tilewidth":8,"tileheight":8,"tilecount":2,
@@ -963,7 +963,7 @@ fn tile_image_rect_with_optional_json_image_dimensions() {
             sheet
                 .tile_image_rect(1)
                 .map(|(_, rect)| (rect.x, rect.y, rect.width, rect.height)),
-            expected_rect.then_some((8, 0, 8, 8)),
+            Some((8, 0, 8, 8)),
             "dimensions: {dimensions:?}"
         );
         assert_eq!(
@@ -1034,7 +1034,11 @@ fn tile_uvs_for_sparse_image_collection() {
     let (image, rect) = collection.tile_image_rect(2).unwrap();
     assert!(image.source.ends_with("tile.png"));
     assert_eq!((rect.x, rect.y, rect.width, rect.height), (4, 2, 8, 4));
-    for invalid in [1, 11, 12, 13] {
+    for (id, expected) in [(11, (6, 0, 4, 8)), (12, (0, 7, 8, 2))] {
+        let (_, rect) = collection.tile_image_rect(id).unwrap();
+        assert_eq!((rect.x, rect.y, rect.width, rect.height), expected);
+    }
+    for invalid in [1, 13] {
         assert!(collection.tile_image_rect(invalid).is_none());
     }
 
