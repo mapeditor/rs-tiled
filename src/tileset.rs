@@ -334,7 +334,7 @@ impl Tileset {
     /// The rectangle can extend beyond the declared image dimensions.
     /// Returns `None` for a missing, empty, negative, or unrepresentable rectangle.
     pub fn tile_image_rect(&self, id: TileId) -> Option<(&Image, ImageRect)> {
-        let (image, x, y, width, height) = if let Some(image) = &self.image {
+        let (image, rect) = if let Some(image) = &self.image {
             if id >= self.tiles.sheet_count || self.columns == 0 {
                 return None;
             }
@@ -348,32 +348,21 @@ impl Tileset {
             let y = i64::from(id / self.columns)
                 .checked_mul(height + spacing)?
                 .checked_add(margin)?;
-            (image, x, y, width, height)
-        } else {
-            let tile = self.tiles.get(id)?;
-            let image = tile.image.as_ref()?;
-            let rect = tile.image_rect?;
-            (
-                image,
-                i64::from(rect.x),
-                i64::from(rect.y),
-                i64::from(rect.width),
-                i64::from(rect.height),
-            )
-        };
-        if x < 0 || y < 0 || width <= 0 || height <= 0 {
-            return None;
-        }
-
-        Some((
-            image,
-            ImageRect {
+            let rect = ImageRect {
                 x: i32::try_from(x).ok()?,
                 y: i32::try_from(y).ok()?,
-                width: i32::try_from(width).ok()?,
-                height: i32::try_from(height).ok()?,
-            },
-        ))
+                width: i32::try_from(self.tile_width).ok()?,
+                height: i32::try_from(self.tile_height).ok()?,
+            };
+            (image, rect)
+        } else {
+            let tile = self.tiles.get(id)?;
+            (tile.image.as_ref()?, tile.image_rect?)
+        };
+        if rect.x < 0 || rect.y < 0 || rect.width <= 0 || rect.height <= 0 {
+            return None;
+        }
+        Some((image, rect))
     }
 
     /// Returns the source image and normalized texture coordinates for a tile.
@@ -393,16 +382,15 @@ impl Tileset {
         if image.width <= 0 || image.height <= 0 {
             return None;
         }
-        let (x, y) = (i64::from(rect.x), i64::from(rect.y));
-        let right = x + i64::from(rect.width);
-        let bottom = y + i64::from(rect.height);
-        let image_height = i64::from(image.height);
-        let u = |pixel: i64| (pixel as f64 / f64::from(image.width)) as f32;
-        let v = |pixel: i64| {
-            // Reflect in integer pixels first to avoid losing small distances
-            // from the bottom to rounding near 1.0.
+        let (x, y) = (f64::from(rect.x), f64::from(rect.y));
+        let right = x + f64::from(rect.width);
+        let bottom = y + f64::from(rect.height);
+        let image_height = f64::from(image.height);
+        let u = |pixel: f64| (pixel / f64::from(image.width)) as f32;
+        let v = |pixel: f64| {
+            // Reflect before normalizing to preserve small distances from the bottom.
             let distance = if flip_y { image_height - pixel } else { pixel };
-            (distance as f64 / f64::from(image.height)) as f32
+            (distance / image_height) as f32
         };
         Some((image, [[u(x), v(y)], [u(right), v(bottom)]]))
     }
