@@ -942,7 +942,7 @@ fn tilesets_without_tilecount_or_columns() {
 
 #[cfg(feature = "json")]
 #[test]
-fn tile_image_region_with_optional_json_image_dimensions() {
+fn tile_image_rect_with_optional_json_image_dimensions() {
     for (dimensions, expected_region, expected_uvs) in [
         ("", true, false),
         (r#", "imagewidth": 16"#, true, false),
@@ -961,18 +961,18 @@ fn tile_image_region_with_optional_json_image_dimensions() {
 
         assert_eq!(
             sheet
-                .tile_image_region(1)
+                .tile_image_rect(1)
                 .map(|(_, rect)| (rect.x, rect.y, rect.width, rect.height)),
             expected_region.then_some((8, 0, 8, 8)),
             "dimensions: {dimensions:?}"
         );
         assert_eq!(
-            sheet.tile_uvs(1, false),
+            sheet.tile_uvs(1, false).map(|(_, uvs)| uvs),
             expected_uvs.then_some([[0.5, 0.0], [1.0, 1.0]]),
             "dimensions: {dimensions:?}"
         );
         assert_eq!(
-            sheet.tile_uvs(1, true),
+            sheet.tile_uvs(1, true).map(|(_, uvs)| uvs),
             expected_uvs.then_some([[0.5, 1.0], [1.0, 0.0]]),
             "dimensions: {dimensions:?}"
         );
@@ -989,20 +989,23 @@ fn tile_uvs_for_spritesheet_with_margin_and_spacing() {
     let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
     let mut sheet = loader.load_tsx_tileset("sheet.tsx").unwrap();
 
-    let (image, region) = sheet.tile_image_region(3).unwrap();
+    let (image, region) = sheet.tile_image_rect(3).unwrap();
     assert!(std::ptr::eq(image, sheet.image.as_ref().unwrap()));
     assert_eq!(
         (region.x, region.y, region.width, region.height),
         (12, 8, 8, 4)
     );
-    assert!(sheet.tile_image_region(4).is_none());
-    assert!(sheet.tile_image_region(9).is_none());
+    assert!(sheet.tile_image_rect(4).is_none());
+    assert!(sheet.tile_image_rect(9).is_none());
 
     assert_eq!(
         sheet.tile_uvs(3, false),
-        Some([[0.375, 0.5], [0.625, 0.75]])
+        Some((image, [[0.375, 0.5], [0.625, 0.75]]))
     );
-    assert_eq!(sheet.tile_uvs(3, true), Some([[0.375, 0.5], [0.625, 0.25]]));
+    assert_eq!(
+        sheet.tile_uvs(3, true),
+        Some((image, [[0.375, 0.5], [0.625, 0.25]]))
+    );
     assert_eq!(sheet.tile_uvs(4, false), None);
     assert_eq!(sheet.tile_uvs(9, false), None);
     sheet.columns = 0;
@@ -1031,26 +1034,26 @@ fn tile_uvs_for_sparse_image_collection() {
     let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
     let collection = loader.load_tsx_tileset("collection.tsx").unwrap();
 
-    let (image, region) = collection.tile_image_region(2).unwrap();
+    let (image, region) = collection.tile_image_rect(2).unwrap();
     assert!(image.source.ends_with("tile.png"));
     assert_eq!(
         (region.x, region.y, region.width, region.height),
         (4, 2, 8, 4)
     );
     for invalid in [1, 11, 12, 13] {
-        assert!(collection.tile_image_region(invalid).is_none());
+        assert!(collection.tile_image_rect(invalid).is_none());
     }
 
     assert_eq!(
         collection.tile_uvs(2, false),
-        Some([[0.25, 0.25], [0.75, 0.75]])
+        Some((image, [[0.25, 0.25], [0.75, 0.75]]))
     );
     assert_eq!(
         collection.tile_uvs(2, true),
-        Some([[0.25, 0.75], [0.75, 0.25]])
+        Some((image, [[0.25, 0.75], [0.75, 0.25]]))
     );
     assert_eq!(
-        collection.tile_uvs(7, false),
+        collection.tile_uvs(7, false).map(|(_, uvs)| uvs),
         Some([[0.0, 0.0], [1.0, 1.0]])
     );
     assert_eq!(collection.tile_uvs(1, false), None);
@@ -1060,7 +1063,7 @@ fn tile_uvs_for_sparse_image_collection() {
 }
 
 #[test]
-fn tile_image_regions_distinguish_images_with_identical_uvs() {
+fn tile_image_rects_distinguish_images_with_identical_uvs() {
     let xml = br#"<tileset name="collection" tilewidth="16" tileheight="16" columns="0">
         <tile id="2"><image source="first.png" width="8" height="16"/></tile>
         <tile id="7"><image source="second.png" width="16" height="8"/></tile>
@@ -1068,13 +1071,17 @@ fn tile_image_regions_distinguish_images_with_identical_uvs() {
     let mut loader = Loader::with_reader(|_: &std::path::Path| std::io::Result::Ok(&xml[..]));
     let collection = loader.load_tsx_tileset("collection.tsx").unwrap();
 
-    let (first_image, first_rect) = collection.tile_image_region(2).unwrap();
-    let (second_image, second_rect) = collection.tile_image_region(7).unwrap();
+    let (first_image, first_rect) = collection.tile_image_rect(2).unwrap();
+    let (second_image, second_rect) = collection.tile_image_rect(7).unwrap();
     assert!(first_image.source.ends_with("first.png"));
     assert!(second_image.source.ends_with("second.png"));
     assert_eq!((first_rect.width, first_rect.height), (8, 16));
     assert_eq!((second_rect.width, second_rect.height), (16, 8));
-    assert_eq!(collection.tile_uvs(2, false), collection.tile_uvs(7, false));
+    let (first_source, first_uvs) = collection.tile_uvs(2, false).unwrap();
+    let (second_source, second_uvs) = collection.tile_uvs(7, false).unwrap();
+    assert!(std::ptr::eq(first_source, first_image));
+    assert!(std::ptr::eq(second_source, second_image));
+    assert_eq!(first_uvs, second_uvs);
 }
 
 #[test]
@@ -1182,7 +1189,7 @@ fn tile_uvs_bottom_origin_preserves_a_one_pixel_crop() {
     // A one-pixel UV distance from the bottom is exactly representable here.
     let one_pixel = 1.0 / 33_554_432.0;
     assert_eq!(
-        tileset.tile_uvs(0, true),
+        tileset.tile_uvs(0, true).map(|(_, uvs)| uvs),
         Some([[0.0, one_pixel], [1.0, 0.0]])
     );
 }

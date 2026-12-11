@@ -33,7 +33,7 @@ impl Tilesheet {
     }
 
     pub fn tile_rect(&self, id: u32) -> Option<FloatRect> {
-        let (_, region) = self.tileset.tile_image_region(id)?;
+        let (_, region) = self.tileset.tile_image_rect(id)?;
         Some(FloatRect {
             left: region.x as f32,
             top: region.y as f32,

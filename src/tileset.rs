@@ -334,7 +334,7 @@ impl Tileset {
     /// Returns `None` if the tile has no image region, or if the rectangle
     /// is empty or falls outside a known image dimension. An undeclared
     /// image width or height is not checked.
-    pub fn tile_image_region(&self, id: TileId) -> Option<(&Image, ImageRect)> {
+    pub fn tile_image_rect(&self, id: TileId) -> Option<(&Image, ImageRect)> {
         let (image, x, y, width, height) = if let Some(image) = &self.image {
             if id >= self.tiles.sheet_count || self.columns == 0 {
                 return None;
@@ -385,8 +385,8 @@ impl Tileset {
         ))
     }
 
-    /// Returns the normalized texture coordinates of a tile's top-left and
-    /// bottom-right corners, in that order.
+    /// Returns the source image and normalized texture coordinates for a tile.
+    /// The coordinates give the top-left corner followed by the bottom-right corner.
     ///
     /// The coordinates refer to the shared spritesheet or the tile's own image
     /// for an image collection. When `flip_y` is false, the vertical origin is
@@ -396,8 +396,8 @@ impl Tileset {
     ///
     /// Returns `None` if the tile has no valid image region or either image
     /// dimension is unknown.
-    pub fn tile_uvs(&self, id: TileId, flip_y: bool) -> Option<[[f32; 2]; 2]> {
-        let (image, rect) = self.tile_image_region(id)?;
+    pub fn tile_uvs(&self, id: TileId, flip_y: bool) -> Option<(&Image, [[f32; 2]; 2])> {
+        let (image, rect) = self.tile_image_rect(id)?;
         if image.width <= 0 || image.height <= 0 {
             return None;
         }
@@ -412,7 +412,7 @@ impl Tileset {
             let distance = if flip_y { image_height - pixel } else { pixel };
             (distance as f64 / f64::from(image.height)) as f32
         };
-        Some([[u(x), v(y)], [u(right), v(bottom)]])
+        Some((image, [[u(x), v(y)], [u(right), v(bottom)]]))
     }
 
     /// Iterates through the tiles from this tileset.

@@ -177,7 +177,7 @@ impl MapHandler {
                                     let offset_x = self.tile_width() as f32 / 2.0;
                                     let offset_y = self.tile_height() as f32 / 2.0;
 
-                                    let Some((_, region)) = ts.tile_image_region(tile.id()) else {
+                                    let Some((_, region)) = ts.tile_image_rect(tile.id()) else {
                                         continue;
                                     };
                                     let (texture_width, texture_height) =
