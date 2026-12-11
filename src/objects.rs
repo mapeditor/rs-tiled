@@ -156,6 +156,37 @@ pub enum ObjectShape {
     },
 }
 
+impl ObjectShape {
+    /// Returns this shape's bounding rectangle relative to its own origin.
+    ///
+    /// Declared dimensions extend from the origin towards positive x and y.
+    /// Polygons and polylines use their vertex extrema, and points have zero
+    /// area. This method needs no map and can be used for standalone tileset
+    /// collision shapes. It does not resolve tile size or alignment; use
+    /// [`Object::local_bounding_rect`] for map-backed tile objects.
+    ///
+    /// An empty polygon or polyline has zero-sized bounds at the origin.
+    pub fn local_bounding_rect(&self) -> ObjectBounds {
+        let (width, height) = match self {
+            Self::Polygon { points } | Self::Polyline { points } => {
+                return ObjectBounds::from_points(points);
+            }
+            Self::Rect { width, height }
+            | Self::Ellipse { width, height }
+            | Self::Capsule { width, height }
+            | Self::Text { width, height, .. } => (*width, *height),
+            Self::Point(..) => (0.0, 0.0),
+        };
+
+        ObjectBounds {
+            min_x: 0.0,
+            min_y: 0.0,
+            max_x: width,
+            max_y: height,
+        }
+    }
+}
+
 /// The horizontal alignment of an [`ObjectShape::Text`].
 #[derive(Debug, PartialEq, Clone, Copy, Default)]
 #[allow(missing_docs)]
@@ -626,6 +657,49 @@ impl ObjectData {
     }
 }
 
+/// An axis-aligned rectangle in the local coordinates of an [`Object`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ObjectBounds {
+    /// Left edge.
+    pub min_x: f32,
+    /// Top edge.
+    pub min_y: f32,
+    /// Right edge.
+    pub max_x: f32,
+    /// Bottom edge.
+    pub max_y: f32,
+}
+
+impl ObjectBounds {
+    /// Horizontal span of the rectangle.
+    pub fn width(&self) -> f32 {
+        self.max_x - self.min_x
+    }
+
+    /// Vertical span of the rectangle.
+    pub fn height(&self) -> f32 {
+        self.max_y - self.min_y
+    }
+
+    fn from_points(points: &[(f32, f32)]) -> Self {
+        let mut points = points.iter().copied();
+        let (x, y) = points.next().unwrap_or_default();
+        let mut bounds = Self {
+            min_x: x,
+            min_y: y,
+            max_x: x,
+            max_y: y,
+        };
+        for (x, y) in points {
+            bounds.min_x = bounds.min_x.min(x);
+            bounds.min_y = bounds.min_y.min(y);
+            bounds.max_x = bounds.max_x.max(x);
+            bounds.max_y = bounds.max_y.max(y);
+        }
+        bounds
+    }
+}
+
 map_wrapper!(
     #[doc = "Wrapper over an [`ObjectData`] that contains both a reference to the data as well as
     to the map it is contained in."]
@@ -633,6 +707,73 @@ map_wrapper!(
 );
 
 impl<'map> Object<'map> {
+    /// Returns the object's bounding rectangle relative to its own origin.
+    ///
+    /// This does not apply the object's position, rotation, layer offset, or map projection.
+    /// For tile objects, each zero dimension falls back to the referenced tile's
+    /// size when available. The tileset's object alignment, including the
+    /// orientation-dependent default, determines where that rectangle starts.
+    /// This does not measure rendered pixels, tile drawing offsets, or text glyphs.
+    ///
+    /// Points and empty paths have zero-sized bounds at the origin. Polygon and polyline
+    /// bounds are computed in one pass over their vertices.
+    ///
+    /// # Example
+    ///
+    /// ```
+    /// # use std::path::Path;
+    /// # use tiled::Loader;
+    /// # let tmx = br#"<map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="16" tileheight="16">
+    /// #   <objectgroup id="1" offsetx="7"><object id="1" x="100" y="20" rotation="90" width="12" height="8"/></objectgroup>
+    /// # </map>"#;
+    /// # let mut loader = Loader::with_reader(|_: &Path| std::io::Result::Ok(&tmx[..]));
+    /// # let map = loader.load_tmx_map("example.tmx").unwrap();
+    /// # let layer = map.get_layer(0).unwrap().as_object_layer().unwrap();
+    /// # let object = layer.objects().next().unwrap();
+    /// // The declared rectangle is 12 × 8, even if positioned or rotated in a map.
+    /// let bounds = object.local_bounding_rect();
+    /// assert_eq!((bounds.min_x, bounds.min_y), (0.0, 0.0));
+    /// assert_eq!((bounds.width(), bounds.height()), (12.0, 8.0));
+    /// ```
+    pub fn local_bounding_rect(&self) -> ObjectBounds {
+        let bounds = self.shape.local_bounding_rect();
+        let Some(tile) = self.get_tile() else {
+            return bounds;
+        };
+        if matches!(
+            self.shape,
+            ObjectShape::Polygon { .. } | ObjectShape::Polyline { .. } | ObjectShape::Point(..)
+        ) {
+            return bounds;
+        }
+
+        let tileset = tile.get_tileset();
+        let (mut width, mut height) = (bounds.width(), bounds.height());
+        let referenced = (width == 0.0 || height == 0.0)
+            .then(|| tile.get_tile())
+            .flatten();
+        if let Some(referenced) = referenced {
+            let (tile_width, tile_height) = referenced
+                .image_rect
+                .map(|rect| (rect.width as f32, rect.height as f32))
+                .unwrap_or((tileset.tile_width as f32, tileset.tile_height as f32));
+            if width == 0.0 {
+                width = tile_width;
+            }
+            if height == 0.0 {
+                height = tile_height;
+            }
+        }
+
+        let (anchor_x, anchor_y) = tileset.object_alignment.anchor(self.map.orientation);
+        ObjectBounds {
+            min_x: -anchor_x * width,
+            min_y: -anchor_y * height,
+            max_x: (1.0 - anchor_x) * width,
+            max_y: (1.0 - anchor_y) * height,
+        }
+    }
+
     /// Returns the tile that the object is using as image, if any.
     pub fn get_tile(&self) -> Option<ObjectTile<'map>> {
         self.data
