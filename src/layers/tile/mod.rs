@@ -1,7 +1,8 @@
-use std::collections::HashMap;
+use std::{collections::HashMap, ops::RangeInclusive};
 
 use crate::{
-    Gid, Map, MapTilesetGid, Properties, Result, Tile, TileId, Tileset, parse_properties,
+    Gid, Map, MapTilesetGid, Properties, RenderOrder, Result, Tile, TileId, Tileset,
+    parse_properties,
     util::{get_attrs, map_wrapper, parse_tag},
 };
 
@@ -137,6 +138,39 @@ impl<'map> LayerTile<'map> {
     }
 }
 
+/// An inclusive rectangle in absolute tile coordinates.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TileBounds {
+    /// Smallest X and Y coordinates.
+    pub min: (i32, i32),
+    /// Largest X and Y coordinates, included in the bounds.
+    pub max: (i32, i32),
+}
+
+impl TileBounds {
+    /// Creates bounds from inclusive lower and upper corners.
+    ///
+    /// If either minimum exceeds its maximum, the bounds are empty.
+    pub const fn new(min: (i32, i32), max: (i32, i32)) -> Self {
+        Self { min, max }
+    }
+
+    /// Returns whether either axis is empty.
+    pub const fn is_empty(self) -> bool {
+        self.min.0 > self.max.0 || self.min.1 > self.max.1
+    }
+}
+
+fn scan_axis(mut values: RangeInclusive<i32>, decreasing: bool) -> impl Iterator<Item = i32> {
+    std::iter::from_fn(move || {
+        if decreasing {
+            values.next_back()
+        } else {
+            values.next()
+        }
+    })
+}
+
 /// A map layer containing tiles in some way. May be finite or infinite.
 #[derive(Debug)]
 pub enum TileLayer<'map> {
@@ -163,6 +197,34 @@ impl<'map> TileLayer<'map> {
             TileLayer::Finite(finite) => finite.get_tile(x, y),
             TileLayer::Infinite(infinite) => infinite.get_tile(x, y),
         }
+    }
+
+    /// Iterates over occupied cells inside inclusive bounds in the requested row order.
+    ///
+    /// Finishes each row before advancing to the next, including across internal
+    /// chunk boundaries. Finite layers clip to their dimensions; infinite layers
+    /// look up only chunk segments intersecting the query and skip missing chunks.
+    /// Work still grows with the queried area, so prefer a tight viewport on a
+    /// sparse map. Coordinates are absolute tile positions. The iterator does not allocate.
+    ///
+    /// For orthogonal maps, pass [`Map::render_order`]. For other orientations the
+    /// order still applies to the tile grid; it is not a projected rendering order.
+    /// In particular, this does not traverse isometric diagonals.
+    pub fn tiles_in(
+        &self,
+        bounds: TileBounds,
+        order: RenderOrder,
+    ) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
+        let left = matches!(order, RenderOrder::LeftDown | RenderOrder::LeftUp);
+        let up = matches!(order, RenderOrder::RightUp | RenderOrder::LeftUp);
+        let (finite, infinite) = match self {
+            Self::Finite(layer) => (Some(layer.tiles_in_rows(bounds, left, up)), None),
+            Self::Infinite(layer) => (None, Some(layer.tiles_in_rows(bounds, left, up))),
+        };
+        finite
+            .into_iter()
+            .flatten()
+            .chain(infinite.into_iter().flatten())
     }
 
     /// The width of this layer, if finite, or `None` if infinite.
