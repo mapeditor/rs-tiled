@@ -59,7 +59,8 @@ impl LayerTileData {
     /// Creates a new [`LayerTileData`] from a [`Gid`] plus its flipping bits.
     pub(crate) fn from_bits(bits: u32, tilesets: &[MapTilesetGid]) -> Option<Self> {
         let flags = bits & Self::ALL_FLIP_FLAGS;
-        let gid = Gid(bits & !Self::ALL_FLIP_FLAGS);
+        // The fourth placement bit (hexagonal 120-degree rotation) is not a tile ID.
+        let gid = Gid(bits & Gid::ID_MASK);
         let flip_d = flags & Self::FLIPPED_DIAGONALLY_FLAG == Self::FLIPPED_DIAGONALLY_FLAG; // Swap x and y axis (anti-diagonally) [flips over y = -x line]
         let flip_h = flags & Self::FLIPPED_HORIZONTALLY_FLAG == Self::FLIPPED_HORIZONTALLY_FLAG; // Flip tile over y axis
         let flip_v = flags & Self::FLIPPED_VERTICALLY_FLAG == Self::FLIPPED_VERTICALLY_FLAG; // Flip tile over x axis
@@ -132,6 +133,14 @@ map_wrapper!(
 );
 
 impl<'map> LayerTile<'map> {
+    /// Returns the tile's global ID in its map, ignoring placement flags.
+    ///
+    /// See [the map GID lookup](Map::tile_gid) for how map-local IDs are assigned.
+    #[inline]
+    pub fn gid(&self) -> Option<u32> {
+        self.map.tile_gid(self.tileset_index(), self.id())
+    }
+
     /// Get a reference to the layer tile's referenced tile, if it exists.
     #[inline]
     pub fn get_tile(&self) -> Option<Tile<'map>> {

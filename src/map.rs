@@ -13,6 +13,7 @@ use crate::{
     error::Result,
     layers::{LayerData, LayerTag},
     properties::{Color, Properties, parse_properties},
+    tile::TileId,
     tileset::Tileset,
     util::{get_attrs, parse_tag},
 };
@@ -81,6 +82,8 @@ pub struct Map {
     pub stagger_index: StaggerIndex,
     /// The tilesets present on this map.
     pub(crate) tilesets: Vec<Arc<Tileset>>,
+    // Kept in the same order as tilesets by both map readers.
+    pub(crate) tileset_first_gids: Vec<Gid>,
     /// The layers present in this map.
     pub(crate) layers: Vec<LayerData>,
     /// The custom properties of this map.
@@ -139,6 +142,30 @@ impl Map {
     #[inline]
     pub fn tilesets(&self) -> &[Arc<Tileset>] {
         self.tilesets.as_ref()
+    }
+
+    /// Returns a map-local global tile ID (GID) without placement flags.
+    ///
+    /// The tileset index is the index in [the map's tilesets](Self::tilesets),
+    /// and the tile ID is local to that tileset. This constant-time lookup
+    /// does not check whether the tileset defines that local ID. The result
+    /// must be nonzero, fit in the lower 28 bits, and be below the next
+    /// tileset's first GID if there is one. An invalid index or result
+    /// returns `None`. A tile in a different map may have a different GID.
+    #[inline]
+    pub fn tile_gid(&self, tileset_index: usize, id: TileId) -> Option<u32> {
+        let first_gid = self.tileset_first_gids.get(tileset_index)?.0;
+        let gid = first_gid.checked_add(id)?;
+        if gid == Gid::EMPTY.0
+            || gid > Gid::ID_MASK
+            || self
+                .tileset_first_gids
+                .get(tileset_index + 1)
+                .is_some_and(|next| gid >= next.0)
+        {
+            return None;
+        }
+        Some(gid)
     }
 
     /// Get an iterator over top-level layers in the map in ascending order of their layer index.
@@ -318,8 +345,10 @@ impl Map {
             },
         });
 
-        // We do not need first GIDs any more
-        let tilesets = tilesets.into_iter().map(|ts| ts.tileset).collect();
+        let (tilesets, tileset_first_gids) = tilesets
+            .into_iter()
+            .map(|ts| (ts.tileset, ts.first_gid))
+            .unzip();
 
         Ok(Map {
             version: v,
@@ -338,6 +367,7 @@ impl Map {
             stagger_axis,
             stagger_index,
             tilesets,
+            tileset_first_gids,
             layers,
             properties,
             background_color: c,
@@ -552,6 +582,9 @@ impl fmt::Display for Orientation {
 pub(crate) struct Gid(pub u32);
 
 impl Gid {
+    // The top four bits are reserved for placement transforms in TMX.
+    pub const ID_MASK: u32 = 0x0fff_ffff;
+
     /// The GID representing an empty tile in the map.
     #[allow(dead_code)]
     pub const EMPTY: Gid = Gid(0);

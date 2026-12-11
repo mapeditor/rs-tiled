@@ -21,6 +21,37 @@ mod json {
     use tiled::{Error, ObjectShape, PropertyValue::*};
 
     #[test]
+    fn json_tile_gid_resolves_hexagonal_placement() {
+        let json = br#"{
+            "type": "map", "version": "1.10", "orientation": "hexagonal",
+            "width": 1, "height": 1, "tilewidth": 8, "tileheight": 8,
+            "hexsidelength": 4, "staggeraxis": "x", "staggerindex": "odd",
+            "tilesets": [{
+                "firstgid": 1, "name": "first", "tilewidth": 8, "tileheight": 8,
+                "columns": 1, "tilecount": 1, "image": "first.png",
+                "imagewidth": 8, "imageheight": 8
+            }, {
+                "firstgid": 90, "name": "sheet", "tilewidth": 8, "tileheight": 8,
+                "columns": 2, "tilecount": 2, "image": "sheet.png",
+                "imagewidth": 16, "imageheight": 8
+            }],
+            "layers": [{
+                "type": "tilelayer", "id": 1, "name": "tiles",
+                "width": 1, "height": 1, "data": [268435547]
+            }]
+        }"#; // 91 | 0x1000_0000, the hexagonal 120-degree placement bit.
+        let mut loader =
+            Loader::with_reader(|_: &Path| -> io::Result<&[u8]> { Ok(json.as_slice()) });
+        let map = loader.load_json_map("map.tmj").unwrap();
+        let layer = map.get_layer(0).unwrap().as_tile_layer().unwrap();
+        let tile = layer.get_tile(0, 0).unwrap();
+        assert_eq!(tile.id(), 1);
+        assert_eq!(tile.gid(), Some(91));
+        assert_eq!(map.tile_gid(1, 1), Some(91));
+        assert!(tile.get_tile().is_some());
+    }
+
+    #[test]
     fn explicit_json_loaders_accept_extensionless_paths() {
         let mut loader = Loader::with_reader(|path: &Path| -> io::Result<&[u8]> {
             Ok(match path.to_str().unwrap() {

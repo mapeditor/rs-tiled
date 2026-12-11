@@ -9,6 +9,8 @@ fn test_csv_whitespace_and_invalid_values() {
         "1",
         "35",
         "2147483649",
+        "268435456",
+        "268435457",
         "4294967295",
         "+35",
         " 35 ",
@@ -33,10 +35,11 @@ fn test_csv_whitespace_and_invalid_values() {
                 let map = result.unwrap();
                 let layer = map.get_layer(0).unwrap().as_tile_layer().unwrap();
                 let tile = layer.get_tile(0, 0);
-                let gid = bits & 0x1fff_ffff;
+                let gid = bits & 0x0fff_ffff;
                 assert_eq!(tile.is_some(), gid != 0, "{token:?}");
                 if let Some(tile) = tile {
                     assert_eq!(tile.id(), gid - 1);
+                    assert_eq!(tile.gid(), Some(gid));
                     assert_eq!(tile.flip_h, bits & 0x8000_0000 != 0);
                     assert_eq!(tile.flip_v, bits & 0x4000_0000 != 0);
                     assert_eq!(tile.flip_d, bits & 0x2000_0000 != 0);

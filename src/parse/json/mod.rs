@@ -186,6 +186,10 @@ pub(crate) fn parse_map(
         .into_iter()
         .map(|l| l.resolve(&mut ctx, &tilesets, map.infinite))
         .collect::<Result<_>>()?;
+    let (tilesets, tileset_first_gids) = tilesets
+        .into_iter()
+        .map(|t| (t.tileset, t.first_gid))
+        .unzip();
     Ok(Map {
         version: map.version.to_string(),
         source: path.to_owned(),
@@ -203,7 +207,8 @@ pub(crate) fn parse_map(
         stagger_axis: map.staggeraxis,
         stagger_index: map.staggerindex,
         layers,
-        tilesets: tilesets.into_iter().map(|t| t.tileset).collect(),
+        tilesets,
+        tileset_first_gids,
         properties: map.properties,
         background_color: map.backgroundcolor,
         infinite: map.infinite,
