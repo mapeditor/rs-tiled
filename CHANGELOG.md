@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 - Zstandard compression support is now opt-in. Enable the `zstd` Cargo feature
   to keep loading Zstandard-compressed maps.
+- Sped up parsing of polygon and polyline points in TMX maps. (#376)
 
 ### Removed
 - Removed the `wasm` Cargo feature. Drop it from your dependency declaration.
