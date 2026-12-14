@@ -34,7 +34,8 @@ fn polygon_and_polyline_keep_the_order_and_values_of_coordinates() {
 fn polygon_and_polyline_reject_missing_extra_and_non_numeric_coordinates() {
     for shape in ["polygon", "polyline"] {
         for input in [
-            "", "1", "1,2,3", "1,2,3,4", "1,2  3,4", "1,", ",2", "x,2", "1,2 3,y",
+            "", "1", "1,2,", "1,2,3", "1,2,3,4", " 1,2", "1,2 ", "1,2  3,4", "1,", ",2", "x,2",
+            "1,2 3,y",
         ] {
             assert!(
                 matches!(

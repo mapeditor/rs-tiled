@@ -550,27 +550,15 @@ impl ObjectData {
         })
     }
 
-    fn parse_points(s: &str) -> Result<Vec<(f32, f32)>> {
-        s.split(' ')
+    fn parse_points(s: &str) -> std::result::Result<Vec<(f32, f32)>, ()> {
+        // As in decode_csv, single-element arrays are faster for short fields.
+        s.split([' '])
             .map(|point| {
-                let mut coordinates = point.split(',');
-                let (Some(x), Some(y), None) =
-                    (coordinates.next(), coordinates.next(), coordinates.next())
-                else {
-                    return Err(Error::MalformedAttributes(
-                        "one of a polyline's points does not have an x and y coordinate"
-                            .to_string(),
-                    ));
-                };
-                let (x, y) = (x.parse().ok(), y.parse().ok());
-                match (x, y) {
-                    (Some(x), Some(y)) => Ok((x, y)),
-                    _ => Err(Error::MalformedAttributes(
-                        "one of polyline's points does not have i32eger coordinates".to_string(),
-                    )),
-                }
+                let (x, y) = point.split_once([','])?;
+                Some((x.parse().ok()?, y.parse().ok()?))
             })
-            .collect()
+            .collect::<Option<_>>()
+            .ok_or(())
     }
 }
 
