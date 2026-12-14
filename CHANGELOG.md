@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 ### Added
+- Added `local_bounding_rect()` to `ObjectShape` and `Object`. Tile object
+  bounds account for tileset alignment. `ObjectAlignment::anchor()` exposes
+  the anchor used for a given map orientation. (#373)
 - Added `Loader::load_map` and `Loader::load_tileset`, with Tiled JSON support
   available through the optional `json` feature. Use `Loader::load_json_map`
   or `Loader::load_json_tileset` to read JSON regardless of the extension. (#108)

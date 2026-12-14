@@ -241,18 +241,24 @@ impl MapHandler {
     }
 
     fn draw_object(
-        object: &tiled::ObjectData,
+        object: &tiled::Object<'_>,
         ctx: &mut Context,
         canvas: &mut Canvas,
         draw_param: DrawParam,
     ) -> GameResult {
         match &object.shape {
-            tiled::ObjectShape::Rect { width, height } => {
-                let bounds = graphics::Rect::new(object.x, object.y, *width, *height);
+            tiled::ObjectShape::Rect { .. } => {
+                let bounds = object.local_bounding_rect();
+                let outline = graphics::Rect::new(
+                    object.x + bounds.min_x,
+                    object.y + bounds.min_y,
+                    bounds.width(),
+                    bounds.height(),
+                );
                 let shape = graphics::Mesh::new_rectangle(
                     ctx,
                     graphics::DrawMode::stroke(2.0),
-                    bounds,
+                    outline,
                     graphics::Color::CYAN,
                 )?;
                 canvas.draw(&shape, draw_param);

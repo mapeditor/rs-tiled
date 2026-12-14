@@ -9,7 +9,7 @@ use crate::image::Image;
 use crate::properties::{Properties, parse_properties};
 use crate::tile::{ImageRect, TileData};
 use crate::{
-    Gid, InvalidTilesetError, ResourceCache, ResourceReader, Tile, TileId,
+    Gid, InvalidTilesetError, Orientation, ResourceCache, ResourceReader, Tile, TileId,
     util::{get_attrs, parse_tag},
 };
 
@@ -227,6 +227,26 @@ pub enum ObjectAlignment {
     BottomLeft,
     Bottom,
     BottomRight,
+}
+
+impl ObjectAlignment {
+    /// Returns the tile object's anchor as fractions of its width and height,
+    /// measured from the top-left corner. The map orientation determines the
+    /// anchor for [`Self::Unspecified`].
+    pub fn anchor(self, orientation: Orientation) -> (f32, f32) {
+        match self {
+            Self::TopLeft => (0.0, 0.0),
+            Self::Top => (0.5, 0.0),
+            Self::TopRight => (1.0, 0.0),
+            Self::Left => (0.0, 0.5),
+            Self::Center => (0.5, 0.5),
+            Self::Right => (1.0, 0.5),
+            Self::Unspecified if orientation == Orientation::Isometric => (0.5, 1.0),
+            Self::BottomLeft | Self::Unspecified => (0.0, 1.0),
+            Self::Bottom => (0.5, 1.0),
+            Self::BottomRight => (1.0, 1.0),
+        }
+    }
 }
 
 #[derive(Debug)]
