@@ -162,7 +162,19 @@ impl<Cache: ResourceCache, Reader: ResourceReader> Loader<Cache, Reader> {
         Self { cache, reader }
     }
 
-    /// Parses a file hopefully containing a Tiled map and tries to parse it. All external files
+    /// Loads a map by extension. `.tmj` and `.json` require the `json` feature;
+    /// all other paths use the TMX parser. External resources are cached.
+    pub fn load_map(&mut self, path: impl AsRef<Path>) -> Result<Map> {
+        crate::parse::parse_map(path.as_ref(), &mut self.reader, &mut self.cache)
+    }
+
+    /// Loads a tileset by extension without caching it. `.tsj` and `.json`
+    /// require the `json` feature; all other paths use the TSX parser.
+    pub fn load_tileset(&mut self, path: impl AsRef<Path>) -> Result<Tileset> {
+        crate::parse::parse_tileset(path.as_ref(), &mut self.reader, &mut self.cache)
+    }
+
+    /// Parses a TMX map regardless of its extension. All external files
     /// will be loaded relative to the path given.
     ///
     /// All intermediate objects such as map tilesets will be stored in the [internal loader cache].
@@ -183,6 +195,20 @@ impl<Cache: ResourceCache, Reader: ResourceReader> Loader<Cache, Reader> {
     /// in this context it is not an intermediate object.
     pub fn load_tsx_tileset(&mut self, path: impl AsRef<Path>) -> Result<Tileset> {
         crate::parse::xml::parse_tileset(path.as_ref(), &mut self.reader, &mut self.cache)
+    }
+
+    /// Loads a JSON map regardless of its extension. External tilesets and
+    /// templates are still loaded by extension and cached as in [`Self::load_map`].
+    #[cfg(feature = "json")]
+    pub fn load_json_map(&mut self, path: impl AsRef<Path>) -> Result<Map> {
+        crate::parse::json::parse_map(path.as_ref(), &mut self.reader, &mut self.cache)
+    }
+
+    /// Loads a JSON tileset regardless of its extension. As with
+    /// [`Self::load_tileset`], the tileset itself is not cached.
+    #[cfg(feature = "json")]
+    pub fn load_json_tileset(&mut self, path: impl AsRef<Path>) -> Result<Tileset> {
+        crate::parse::json::parse_tileset(path.as_ref(), &mut self.reader, &mut self.cache)
     }
 
     #[cfg(feature = "world")]

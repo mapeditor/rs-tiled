@@ -10,8 +10,10 @@ use crate::{
 /// [frame]: https://doc.mapeditor.org/en/stable/reference/tmx-map-format/#tmx-frame
 /// [TMX tile animation]: https://doc.mapeditor.org/en/stable/reference/tmx-map-format/#animation
 #[derive(Debug, PartialEq, Clone, Copy)]
+#[cfg_attr(feature = "json", derive(serde::Deserialize))]
 pub struct Frame {
     /// The local ID of a tile within the parent tileset.
+    #[cfg_attr(feature = "json", serde(rename = "tileid"))]
     pub tile_id: u32,
     /// How long (in milliseconds) this frame should be displayed before advancing to the next frame.
     pub duration: u32,

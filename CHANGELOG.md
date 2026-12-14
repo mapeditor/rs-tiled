@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+### Added
+- Added `Loader::load_map` and `Loader::load_tileset`, with Tiled JSON support
+  available through the optional `json` feature. Use `Loader::load_json_map`
+  or `Loader::load_json_tileset` to read JSON regardless of the extension. (#108)
+- Added `Tileset::tile_image_rect` for a tile's source image and pixel rectangle,
+  and `Tileset::tile_uvs` for the source image and normalized texture coordinates.
+- Exposed the hexagonal 120-degree rotation flag as `rotate_hex_120` on layer
+  tiles and tile objects, and excluded it from tile ID lookup.
+
+### Changed
+- Zstandard compression support is now opt-in. Enable the `zstd` Cargo feature
+  to keep loading Zstandard-compressed maps.
+
+### Removed
+- Removed the `wasm` Cargo feature. Drop it from your dependency declaration.
+
 ## [0.16.1]
 ### Added
 - Exposed the TMX layer lock flag as `LayerData::locked`.

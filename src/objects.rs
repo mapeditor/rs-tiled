@@ -19,7 +19,7 @@ pub enum TilesetLocation {
     Template(Arc<Tileset>),
 }
 
-/// Stores the internal tile gid about a layer tile, along with how it is flipped.
+/// Identifies a tile placement and stores its flip and rotation flags.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ObjectTileData {
     /// A valid TilesetLocation that points to a tileset that **may or may not contain** this tile.
@@ -30,8 +30,10 @@ pub struct ObjectTileData {
     pub flip_h: bool,
     /// Whether this tile is flipped on its X axis (vertically).
     pub flip_v: bool,
-    /// Whether this tile is flipped diagonally.
+    /// A diagonal flip, or a 60-degree clockwise rotation on hexagonal maps.
     pub flip_d: bool,
+    /// A 120-degree clockwise rotation on hexagonal maps. Ignore this flag on other maps.
+    pub rotate_hex_120: bool,
 }
 
 impl ObjectTileData {
@@ -48,24 +50,13 @@ impl ObjectTileData {
         &self.tileset_location
     }
 
-    const FLIPPED_HORIZONTALLY_FLAG: u32 = 0x80000000;
-    const FLIPPED_VERTICALLY_FLAG: u32 = 0x40000000;
-    const FLIPPED_DIAGONALLY_FLAG: u32 = 0x20000000;
-    const ALL_FLIP_FLAGS: u32 = Self::FLIPPED_HORIZONTALLY_FLAG
-        | Self::FLIPPED_VERTICALLY_FLAG
-        | Self::FLIPPED_DIAGONALLY_FLAG;
-
-    /// Creates a new [`ObjectTileData`] from a [`Gid`] plus its flipping bits.
+    /// Creates a new [`ObjectTileData`] from a [`Gid`] and its placement flags.
     pub(crate) fn from_bits(
         bits: u32,
         tilesets: &[MapTilesetGid],
         for_tileset: Option<Arc<Tileset>>,
     ) -> Option<Self> {
-        let flags = bits & Self::ALL_FLIP_FLAGS;
-        let gid = Gid(bits & !Self::ALL_FLIP_FLAGS);
-        let flip_d = flags & Self::FLIPPED_DIAGONALLY_FLAG == Self::FLIPPED_DIAGONALLY_FLAG; // Swap x and y axis (anti-diagonally) [flips over y = -x line]
-        let flip_h = flags & Self::FLIPPED_HORIZONTALLY_FLAG == Self::FLIPPED_HORIZONTALLY_FLAG; // Flip tile over y axis
-        let flip_v = flags & Self::FLIPPED_VERTICALLY_FLAG == Self::FLIPPED_VERTICALLY_FLAG; // Flip tile over x axis
+        let (gid, flags) = Gid::decode(bits);
 
         if gid == Gid::EMPTY {
             None
@@ -82,9 +73,10 @@ impl ObjectTileData {
             Some(Self {
                 tileset_location,
                 id,
-                flip_h,
-                flip_v,
-                flip_d,
+                flip_h: flags.flip_h,
+                flip_v: flags.flip_v,
+                flip_d: flags.flip_d,
+                rotate_hex_120: flags.rotate_hex_120,
             })
         }
     }
@@ -167,6 +159,11 @@ pub enum ObjectShape {
 /// The horizontal alignment of an [`ObjectShape::Text`].
 #[derive(Debug, PartialEq, Clone, Copy, Default)]
 #[allow(missing_docs)]
+#[cfg_attr(
+    feature = "json",
+    derive(serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
 pub enum HorizontalAlignment {
     #[default]
     Left,
@@ -178,6 +175,11 @@ pub enum HorizontalAlignment {
 /// The vertical alignment of an [`ObjectShape::Text`].
 #[derive(Debug, PartialEq, Clone, Copy, Default)]
 #[allow(missing_docs)]
+#[cfg_attr(
+    feature = "json",
+    derive(serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
 pub enum VerticalAlignment {
     #[default]
     Top,
@@ -240,7 +242,21 @@ impl ObjectData {
         reader: &mut impl ResourceReader,
         cache: &mut impl ResourceCache,
     ) -> Result<ObjectData> {
-        let (id, tile, mut n, mut t, c, mut w, mut h, mut v, mut r, mut o, template, x, y) = get_attrs!(
+        let (
+            id,
+            tile,
+            name,
+            user_type,
+            class,
+            width,
+            height,
+            visible,
+            rotation,
+            opacity,
+            template,
+            x,
+            y,
+        ) = get_attrs!(
             for v in (elem.attrs) {
                 Some("id") => id ?= v.parse(),
                 Some("gid") => tile ?= v.parse::<u32>(),
@@ -260,102 +276,138 @@ impl ObjectData {
         );
         let x = x.unwrap_or(0.);
         let y = y.unwrap_or(0.);
-        let mut tile = tile.and_then(|bits| {
+        let tile = tile.and_then(|bits| {
             ObjectTileData::from_bits(bits, tilesets?, for_tileset.as_ref().cloned())
         });
-        // If the template attribute is there, we need to go fetch the template file
         let template = template
-            .map(|template_path: String| {
-                let template_path = base_path.join(Path::new(&template_path));
-
-                // Check the cache to see if this template exists
-                let template = if let Some(templ) = cache.get_template(&template_path) {
-                    templ
-                } else {
-                    let template = Template::parse_template(&template_path, reader, cache)?;
-                    // Insert it into the cache
-                    cache.insert_template(&template_path, template.clone());
-                    template
-                };
-
-                // The template sets the default values for the object
-                let obj = &template.object;
-                v.get_or_insert(obj.visible);
-                r.get_or_insert(obj.rotation);
-                o.get_or_insert(obj.opacity);
-                n.get_or_insert_with(|| obj.name.clone());
-                t.get_or_insert_with(|| obj.user_type.clone());
-                if let Some(templ_tile) = &obj.tile {
-                    tile.get_or_insert_with(|| templ_tile.clone());
-                }
-                match &obj.shape {
-                    ObjectShape::Rect { width, height }
-                    | ObjectShape::Ellipse { width, height }
-                    | ObjectShape::Capsule { width, height }
-                    | ObjectShape::Text { width, height, .. } => {
-                        w.get_or_insert(*width);
-                        h.get_or_insert(*height);
-                    }
-                    _ => {}
-                }
-                Ok(template)
-            })
+            .map(|path: String| Template::load(&base_path.join(path), reader, cache))
             .transpose()?;
+        let attrs = ObjectAttributes {
+            id: id.unwrap_or_default(),
+            x,
+            y,
+            name,
+            user_type: user_type.or(class),
+            width,
+            height,
+            visible,
+            rotation,
+            opacity,
+        };
+        attrs.finish(tile, template.as_deref(), |width, height| {
+            let mut shape = None;
+            let mut properties = HashMap::new();
 
-        let visible = v.unwrap_or(true);
-        let width = w.unwrap_or(0f32);
-        let height = h.unwrap_or(0f32);
-        let rotation = r.unwrap_or(0f32);
-        let opacity = o.unwrap_or(1f32);
-        let id = id.unwrap_or(0u32);
-        let name = n.unwrap_or_default();
-        let user_type: String = t.or(c).unwrap_or_default();
-        let mut shape = None;
-        let mut properties = HashMap::new();
+            parse_tag!(elem, {
+                "ellipse" => |elem: crate::util::XmlElement<'_, R>| {
+                    shape = Some(ObjectShape::Ellipse {
+                        width,
+                        height,
+                    });
+                    parse_tag!(elem, {});
+                    Ok(())
+                },
+                "capsule" => |elem: crate::util::XmlElement<'_, R>| {
+                    shape = Some(ObjectShape::Capsule {
+                        width,
+                        height,
+                    });
+                    parse_tag!(elem, {});
+                    Ok(())
+                },
+                "polyline" => |elem| {
+                    shape = Some(ObjectData::new_polyline(elem)?);
+                    Ok(())
+                },
+                "polygon" => |elem| {
+                    shape = Some(ObjectData::new_polygon(elem)?);
+                    Ok(())
+                },
+                "point" => |elem: crate::util::XmlElement<'_, R>| {
+                    #[allow(deprecated)]
+                    {
+                        shape = Some(ObjectShape::Point(x, y));
+                    }
+                    parse_tag!(elem, {});
+                    Ok(())
+                },
+                "text" => |elem| {
+                    shape = Some(ObjectData::new_text(elem, width, height)?);
+                    Ok(())
+                },
+                "properties" => |elem| {
+                    properties = parse_properties(elem)?;
+                    Ok(())
+                },
+            });
 
-        parse_tag!(elem, {
-            "ellipse" => |elem: crate::util::XmlElement<'_, R>| {
-                shape = Some(ObjectShape::Ellipse {
-                    width,
-                    height,
-                });
-                parse_tag!(elem, {});
-                Ok(())
-            },
-            "capsule" => |elem: crate::util::XmlElement<'_, R>| {
-                shape = Some(ObjectShape::Capsule {
-                    width,
-                    height,
-                });
-                parse_tag!(elem, {});
-                Ok(())
-            },
-            "polyline" => |elem| {
-                shape = Some(ObjectData::new_polyline(elem)?);
-                Ok(())
-            },
-            "polygon" => |elem| {
-                shape = Some(ObjectData::new_polygon(elem)?);
-                Ok(())
-            },
-            "point" => |elem: crate::util::XmlElement<'_, R>| {
-                #[allow(deprecated)]
-                {
-                    shape = Some(ObjectShape::Point(x, y));
-                }
-                parse_tag!(elem, {});
-                Ok(())
-            },
-            "text" => |elem| {
-                shape = Some(ObjectData::new_text(elem, width, height)?);
-                Ok(())
-            },
-            "properties" => |elem| {
-                properties = parse_properties(elem)?;
-                Ok(())
-            },
-        });
+            Ok((shape, properties))
+        })
+    }
+}
 
+#[cfg_attr(feature = "json", derive(serde::Deserialize))]
+pub(crate) struct ObjectAttributes {
+    #[cfg_attr(feature = "json", serde(default))]
+    pub id: u32,
+    #[cfg_attr(feature = "json", serde(default))]
+    pub x: f32,
+    #[cfg_attr(feature = "json", serde(default))]
+    pub y: f32,
+    pub name: Option<String>,
+    #[cfg_attr(feature = "json", serde(rename = "type", alias = "class"))]
+    pub user_type: Option<String>,
+    pub width: Option<f32>,
+    pub height: Option<f32>,
+    pub rotation: Option<f32>,
+    pub opacity: Option<f32>,
+    pub visible: Option<bool>,
+}
+
+impl ObjectAttributes {
+    pub(crate) fn finish(
+        self,
+        tile: Option<ObjectTileData>,
+        template: Option<&Template>,
+        read_shape: impl FnOnce(f32, f32) -> Result<(Option<ObjectShape>, Properties)>,
+    ) -> Result<ObjectData> {
+        let Self {
+            id,
+            x,
+            y,
+            name,
+            user_type,
+            width,
+            height,
+            rotation,
+            opacity,
+            visible,
+        } = self;
+        let obj = template.map(|t| &t.object);
+        let size = obj
+            .and_then(|obj| match obj.shape {
+                ObjectShape::Rect { width, height }
+                | ObjectShape::Ellipse { width, height }
+                | ObjectShape::Capsule { width, height }
+                | ObjectShape::Text { width, height, .. } => Some((width, height)),
+                _ => None,
+            })
+            .unwrap_or_default();
+        let width = width.unwrap_or(size.0);
+        let height = height.unwrap_or(size.1);
+        let (mut shape, mut properties) = read_shape(width, height)?;
+        let tile = tile.or_else(|| obj.and_then(|o| o.tile.clone()));
+        let name = name
+            .or_else(|| obj.map(|o| o.name.clone()))
+            .unwrap_or_default();
+        let user_type = user_type
+            .or_else(|| obj.map(|o| o.user_type.clone()))
+            .unwrap_or_default();
+        let visible = visible.unwrap_or_else(|| obj.is_none_or(|o| o.visible));
+        let rotation = rotation
+            .or_else(|| obj.map(|o| o.rotation))
+            .unwrap_or_default();
+        let opacity = opacity.or_else(|| obj.map(|o| o.opacity)).unwrap_or(1.);
         if let Some(templ) = template {
             shape.get_or_insert_with(|| {
                 // Inherit the shape from the template but use the size and

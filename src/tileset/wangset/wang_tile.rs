@@ -8,6 +8,7 @@ use crate::{
 
 /// The Wang ID, stored as an array of 8 u8 values.
 #[derive(Debug, PartialEq, Clone, Copy)]
+#[cfg_attr(feature = "json", derive(serde::Deserialize))]
 pub struct WangId(pub [u8; 8]);
 
 impl FromStr for WangId {

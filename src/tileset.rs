@@ -7,7 +7,7 @@ use std::sync::LazyLock;
 use crate::error::{Error, Result};
 use crate::image::Image;
 use crate::properties::{Properties, parse_properties};
-use crate::tile::TileData;
+use crate::tile::{ImageRect, TileData};
 use crate::{
     Gid, InvalidTilesetError, ResourceCache, ResourceReader, Tile, TileId,
     util::{get_attrs, parse_tag},
@@ -93,6 +93,7 @@ pub struct Tileset {
 /// The transformations that can be applied to the tiles of a tileset, for example when used by
 /// Wang sets.
 #[derive(Debug, Default, PartialEq, Eq, Copy, Clone)]
+#[cfg_attr(feature = "json", derive(serde::Deserialize), serde(default))]
 pub struct Transformations {
     /// Whether the tiles in this tileset can be flipped horizontally.
     pub hflip: bool,
@@ -102,6 +103,7 @@ pub struct Transformations {
     pub rotate: bool,
     /// Whether untransformed tiles remain preferred, otherwise transformed tiles are used to
     /// produce more variations.
+    #[cfg_attr(feature = "json", serde(rename = "preferuntransformed"))]
     pub prefer_untransformed: bool,
 }
 
@@ -294,20 +296,26 @@ pub(crate) struct EmbeddedParseResult {
 }
 
 /// Internal structure for holding mid-parse information.
-struct TilesetProperties {
-    spacing: Option<u32>,
-    margin: Option<u32>,
-    tilecount: Option<u32>,
-    columns: Option<u32>,
-    name: String,
-    user_type: String,
-    tile_width: u32,
-    tile_height: u32,
-    tile_render_size: Option<TileRenderSize>,
-    fill_mode: Option<FillMode>,
-    object_alignment: Option<ObjectAlignment>,
-    /// The root all non-absolute paths contained within the tileset are relative to.
-    root_path: PathBuf,
+#[cfg_attr(feature = "json", derive(serde::Deserialize))]
+pub(crate) struct TilesetProperties {
+    pub spacing: Option<u32>,
+    pub margin: Option<u32>,
+    pub tilecount: Option<u32>,
+    pub columns: Option<u32>,
+    #[cfg_attr(feature = "json", serde(default))]
+    pub name: String,
+    #[cfg_attr(feature = "json", serde(default, rename = "class"))]
+    pub user_type: String,
+    #[cfg_attr(feature = "json", serde(rename = "tilewidth"))]
+    pub tile_width: u32,
+    #[cfg_attr(feature = "json", serde(rename = "tileheight"))]
+    pub tile_height: u32,
+    #[cfg_attr(feature = "json", serde(rename = "tilerendersize"))]
+    pub tile_render_size: Option<TileRenderSize>,
+    #[cfg_attr(feature = "json", serde(rename = "fillmode"))]
+    pub fill_mode: Option<FillMode>,
+    #[cfg_attr(feature = "json", serde(rename = "objectalignment"))]
+    pub object_alignment: Option<ObjectAlignment>,
 }
 
 impl Tileset {
@@ -315,6 +323,68 @@ impl Tileset {
     #[inline]
     pub fn get_tile(&self, id: TileId) -> Option<Tile<'_>> {
         self.tiles.get(id).map(|data| Tile::new(self, data))
+    }
+
+    /// Returns the source image and its pixel rectangle for a tileset-local tile ID.
+    ///
+    /// The rectangle is measured from the image's top-left corner and accounts
+    /// for sheet margins and spacing, or an image-collection tile's crop.
+    /// This does not apply layer tile flip flags or load the image file.
+    ///
+    /// The rectangle can extend beyond the declared image dimensions.
+    /// Returns `None` for a missing, empty, negative, or unrepresentable rectangle.
+    pub fn tile_image_rect(&self, id: TileId) -> Option<(&Image, ImageRect)> {
+        let (image, rect) = if let Some(image) = &self.image {
+            if id >= self.tiles.sheet_count || self.columns == 0 {
+                return None;
+            }
+            let spacing = i64::from(self.spacing);
+            let margin = i64::from(self.margin);
+            let width = i64::from(self.tile_width);
+            let height = i64::from(self.tile_height);
+            let x = i64::from(id % self.columns)
+                .checked_mul(width + spacing)?
+                .checked_add(margin)?;
+            let y = i64::from(id / self.columns)
+                .checked_mul(height + spacing)?
+                .checked_add(margin)?;
+            let rect = ImageRect {
+                x: i32::try_from(x).ok()?,
+                y: i32::try_from(y).ok()?,
+                width: i32::try_from(self.tile_width).ok()?,
+                height: i32::try_from(self.tile_height).ok()?,
+            };
+            (image, rect)
+        } else {
+            let tile = self.tiles.get(id)?;
+            (tile.image.as_ref()?, tile.image_rect?)
+        };
+        if rect.x < 0 || rect.y < 0 || rect.width <= 0 || rect.height <= 0 {
+            return None;
+        }
+        Some((image, rect))
+    }
+
+    /// Returns the source image and normalized texture coordinates for a tile.
+    /// The coordinates give the top-left corner followed by the bottom-right corner.
+    ///
+    /// The origin is the top-left of the source image, with U increasing to
+    /// the right and V downwards. Layer tile flip flags are not applied.
+    ///
+    /// Returns `None` if the tile has no valid image region or either image
+    /// dimension is missing or nonpositive. Rectangles extending beyond the
+    /// image produce coordinates outside `[0, 1]`.
+    pub fn tile_uvs(&self, id: TileId) -> Option<(&Image, [[f32; 2]; 2])> {
+        let (image, rect) = self.tile_image_rect(id)?;
+        if image.width <= 0 || image.height <= 0 {
+            return None;
+        }
+        let (x, y) = (f64::from(rect.x), f64::from(rect.y));
+        let right = x + f64::from(rect.width);
+        let bottom = y + f64::from(rect.height);
+        let u = |pixel: f64| (pixel / f64::from(image.width)) as f32;
+        let v = |pixel: f64| (pixel / f64::from(image.height)) as f32;
+        Some((image, [[u(x), v(y)], [u(right), v(bottom)]]))
     }
 
     /// Iterates through the tiles from this tileset.
@@ -473,8 +543,6 @@ impl Tileset {
             ((spacing, margin, columns, name, user_type, user_class), (tile_render_size, fill_mode, object_alignment), (tilecount, tile_width, tile_height))
         );
 
-        let root_path = path.parent().ok_or(Error::PathIsNotFile)?.to_owned();
-
         Self::finish_parsing_xml(
             elem,
             path.to_owned(),
@@ -483,7 +551,6 @@ impl Tileset {
                 margin,
                 name: name.unwrap_or_default(),
                 user_type: user_type.or(user_class).unwrap_or_default(),
-                root_path,
                 columns,
                 tilecount,
                 tile_height,
@@ -510,10 +577,11 @@ impl Tileset {
         let mut wang_sets = Vec::new();
         let mut offset = (0i32, 0i32);
         let mut transformations = Transformations::default();
+        let root_path = container_path.parent().ok_or(Error::PathIsNotFile)?;
 
         parse_tag!(elem, {
             "image" => |elem| {
-                image = Some(Image::new(elem, &prop.root_path)?);
+                image = Some(Image::new(elem, root_path)?);
                 Ok(())
             },
             "tileoffset" => |elem| {
@@ -529,7 +597,7 @@ impl Tileset {
                 Ok(())
             },
             "tile" => |elem| {
-                let (id, tile) = TileData::new(elem, &prop.root_path, reader, cache)?;
+                let (id, tile) = TileData::new(elem, root_path, reader, cache)?;
                 tiles.insert(id, tile);
                 Ok(())
             },
@@ -545,6 +613,29 @@ impl Tileset {
             },
         });
 
+        Self::from_parts(
+            container_path,
+            prop,
+            image,
+            tiles,
+            wang_sets,
+            properties,
+            offset,
+            transformations,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(crate) fn from_parts(
+        container_path: PathBuf,
+        prop: TilesetProperties,
+        image: Option<Image>,
+        tiles: HashMap<TileId, TileData>,
+        wang_sets: Vec<WangSet>,
+        properties: Properties,
+        offset: (i32, i32),
+        transformations: Transformations,
+    ) -> Result<Self> {
         let margin = prop.margin.unwrap_or(0);
         let spacing = prop.spacing.unwrap_or(0);
         let too_many_tiles = || Error::MalformedAttributes("Tile count exceeds u32".into());

@@ -25,7 +25,7 @@ pub(crate) struct MapTilesetGid {
 /// All Tiled map files will be parsed into this. Holds all the layers and tilesets.
 #[derive(PartialEq, Clone)]
 pub struct Map {
-    version: String,
+    pub(crate) version: String,
     /// The path first used in a [`ResourceReader`] to load this map.
     pub source: PathBuf,
     /// The way tiles are laid out in the map.
@@ -80,14 +80,14 @@ pub struct Map {
     /// The stagger index of Hexagonal/Staggered map.
     pub stagger_index: StaggerIndex,
     /// The tilesets present on this map.
-    tilesets: Vec<Arc<Tileset>>,
+    pub(crate) tilesets: Vec<Arc<Tileset>>,
     /// The layers present in this map.
-    layers: Vec<LayerData>,
+    pub(crate) layers: Vec<LayerData>,
     /// The custom properties of this map.
     pub properties: Properties,
     /// The background color of this map, if any.
     pub background_color: Option<Color>,
-    infinite: bool,
+    pub(crate) infinite: bool,
     /// The type of the map, which is arbitrary and set by the user.
     pub user_type: String,
 }
@@ -250,13 +250,7 @@ impl Map {
                 let res = Tileset::parse_xml_in_map(elem, map_path, reader, cache)?;
                 match res.result_type {
                     EmbeddedParseResultType::ExternalReference { tileset_path } => {
-                        let tileset = if let Some(ts) = cache.get_tileset(&tileset_path) {
-                            ts
-                        } else {
-                            let tileset = Arc::new(crate::parse::xml::parse_tileset(&tileset_path,  reader, cache)?);
-                            cache.insert_tileset(tileset_path.clone(), tileset.clone());
-                            tileset
-                        };
+                        let tileset = crate::parse::external_tileset(&tileset_path, reader, cache)?;
 
                         tilesets.push(MapTilesetGid{first_gid: res.first_gid, tileset});
                     }
@@ -557,7 +551,25 @@ impl fmt::Display for Orientation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Gid(pub u32);
 
+pub(crate) struct TileFlags {
+    pub flip_h: bool,
+    pub flip_v: bool,
+    pub flip_d: bool,
+    pub rotate_hex_120: bool,
+}
+
 impl Gid {
+    /// Splits a stored tile GID into its ID and placement flags on all map orientations.
+    pub(crate) fn decode(bits: u32) -> (Self, TileFlags) {
+        let flags = TileFlags {
+            flip_h: bits & 0x8000_0000 != 0,
+            flip_v: bits & 0x4000_0000 != 0,
+            flip_d: bits & 0x2000_0000 != 0,
+            rotate_hex_120: bits & 0x1000_0000 != 0,
+        };
+        (Self(bits & 0x0fff_ffff), flags)
+    }
+
     /// The GID representing an empty tile in the map.
     #[allow(dead_code)]
     pub const EMPTY: Gid = Gid(0);

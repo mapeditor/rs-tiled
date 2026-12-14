@@ -1,5 +1,7 @@
 use std::collections::HashMap;
 
+#[cfg(feature = "json")]
+use crate::parse::json::{properties, representative_tile, wang_tiles};
 use crate::{
     Result, TileId,
     properties::{Properties, parse_properties},
@@ -14,6 +16,11 @@ pub use wang_tile::*;
 /// Wang set's terrain brush connection type.
 #[derive(Debug, Default, PartialEq, Clone, Copy)]
 #[allow(missing_docs)]
+#[cfg_attr(
+    feature = "json",
+    derive(serde::Deserialize),
+    serde(rename_all = "lowercase")
+)]
 pub enum WangSetType {
     Corner,
     Edge,
@@ -23,20 +30,33 @@ pub enum WangSetType {
 
 /// Raw data belonging to a WangSet.
 #[derive(Debug, PartialEq, Clone)]
+#[cfg_attr(feature = "json", derive(serde::Deserialize))]
 pub struct WangSet {
     /// The name of the Wang set.
     pub name: String,
     /// The custom type of the Wang set, arbitrarily set by the user.
+    #[cfg_attr(feature = "json", serde(default, rename = "class"))]
     pub user_type: String,
     /// Type of Wang set.
+    #[cfg_attr(feature = "json", serde(default, rename = "type"))]
     pub wang_set_type: WangSetType,
     /// The tile ID of the tile representing this Wang set.
+    #[cfg_attr(
+        feature = "json",
+        serde(default, deserialize_with = "representative_tile")
+    )]
     pub tile: Option<TileId>,
     /// The colors color that can be used to define the corner and/or edge of each Wang tile.
+    #[cfg_attr(feature = "json", serde(default, rename = "colors"))]
     pub wang_colors: Vec<WangColor>,
     ///  All the Wang tiles present in this Wang set, indexed by their local IDs.
+    #[cfg_attr(
+        feature = "json",
+        serde(default, rename = "wangtiles", deserialize_with = "wang_tiles")
+    )]
     pub wang_tiles: HashMap<TileId, WangTile>,
     /// The custom properties of this Wang set.
+    #[cfg_attr(feature = "json", serde(default, deserialize_with = "properties"))]
     pub properties: Properties,
 }
 

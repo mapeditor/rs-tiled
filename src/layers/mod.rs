@@ -35,7 +35,7 @@ pub(crate) enum LayerTag {
 pub struct LayerData {
     /// The layer's name, set arbitrarily by the user.
     pub name: String,
-    id: u32,
+    pub(crate) id: u32,
     /// Whether this layer should be visible or not.
     pub visible: bool,
     /// Whether this layer itself is locked for editing. Defaults to false.
@@ -60,7 +60,7 @@ pub struct LayerData {
     pub properties: Properties,
     /// The layer's type, which is arbitrarily setby the user.
     pub user_type: String,
-    layer_type: LayerDataType,
+    pub(crate) layer_type: LayerDataType,
 }
 
 impl LayerData {

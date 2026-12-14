@@ -8,7 +8,7 @@ use crate::{
 use super::util::parse_data_line;
 
 /// The raw data of a [`InfiniteTileLayer`]. Does not include a reference to its parent [`Map`](crate::Map).
-#[derive(PartialEq, Clone)]
+#[derive(PartialEq, Clone, Default)]
 pub struct InfiniteTileLayerData {
     chunks: HashMap<(i32, i32), ChunkData>,
 }
@@ -32,32 +32,42 @@ impl InfiniteTileLayerData {
             (encoding, compression)
         );
 
-        let mut chunks = HashMap::<(i32, i32), ChunkData>::new();
+        let mut layer = Self::default();
         parse_tag!(elem, {
             "chunk" => |elem| {
                 let chunk = InternalChunk::new(elem, e.clone(), c.clone(), tilesets)?;
-                for (y, mut row) in chunk.rows() {
-                    let mut x = i64::from(chunk.x);
-                    while !row.is_empty() {
-                        let tile_x = x as i32;
-                        let chunk_pos = ChunkData::tile_to_chunk_pos(tile_x, y);
-                        let relative_pos = (tile_x - chunk_pos.0 * ChunkData::WIDTH as i32, y - chunk_pos.1 * ChunkData::HEIGHT as i32);
-                        let chunk_index = (relative_pos.0 + relative_pos.1 * ChunkData::WIDTH as i32) as usize;
-                        let len = row.len().min(ChunkData::WIDTH as usize - relative_pos.0 as usize);
-                        let (source, rest) = row.split_at(len);
-                        chunks.entry(chunk_pos)
-                            .or_insert_with(ChunkData::new)
-                            .tiles[chunk_index..chunk_index + len]
-                            .copy_from_slice(source);
-                        row = rest;
-                        x += len as i64;
-                    }
-                }
+                layer.insert_chunk(chunk);
                 Ok(())
             }
         });
+        Ok(layer)
+    }
 
-        Ok(Self { chunks })
+    pub(crate) fn insert_chunk(&mut self, chunk: InternalChunk) {
+        for (y, mut row) in chunk.rows() {
+            let mut x = i64::from(chunk.x);
+            while !row.is_empty() {
+                let tile_x = x as i32;
+                let chunk_pos = ChunkData::tile_to_chunk_pos(tile_x, y);
+                let relative_pos = (
+                    tile_x - chunk_pos.0 * ChunkData::WIDTH as i32,
+                    y - chunk_pos.1 * ChunkData::HEIGHT as i32,
+                );
+                let chunk_index =
+                    (relative_pos.0 + relative_pos.1 * ChunkData::WIDTH as i32) as usize;
+                let len = row
+                    .len()
+                    .min(ChunkData::WIDTH as usize - relative_pos.0 as usize);
+                let (source, rest) = row.split_at(len);
+                self.chunks
+                    .entry(chunk_pos)
+                    .or_insert_with(ChunkData::new)
+                    .tiles[chunk_index..chunk_index + len]
+                    .copy_from_slice(source);
+                row = rest;
+                x += len as i64;
+            }
+        }
     }
 
     /// Obtains the tile data present at the position given.
@@ -170,7 +180,7 @@ impl<'map> Chunk<'map> {
 }
 
 #[derive(Debug, PartialEq, Clone)]
-struct InternalChunk {
+pub(crate) struct InternalChunk {
     /// The X coordinate of the top-left-most tile in the chunk.
     /// Corresponds to the `x` attribute in the TMX format.
     x: i32,
@@ -198,8 +208,17 @@ impl InternalChunk {
             (x, y, width, height)
         );
 
-        let mut tiles = parse_data_line(encoding, compression, elem, tilesets)?;
+        let tiles = parse_data_line(encoding, compression, elem, tilesets)?;
+        Self::from_tiles(x, y, width, height, tiles)
+    }
 
+    pub(crate) fn from_tiles(
+        x: i32,
+        y: i32,
+        width: u32,
+        height: u32,
+        mut tiles: Vec<Option<LayerTileData>>,
+    ) -> Result<Self> {
         if width != 0 && height != 0 {
             let last_x = i64::from(x) + i64::from(width) - 1;
             let last_y = i64::from(y) + i64::from(height) - 1;
