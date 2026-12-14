@@ -737,19 +737,15 @@ impl<'map> Object<'map> {
 
         let tileset = tile.get_tileset();
         let (mut width, mut height) = (bounds.width(), bounds.height());
-        let referenced = (width == 0.0 || height == 0.0)
-            .then(|| tile.get_tile())
+        let tile_rect = (width == 0.0 || height == 0.0)
+            .then(|| tileset.tile_image_rect(tile.id()))
             .flatten();
-        if let Some(referenced) = referenced {
-            let (tile_width, tile_height) = referenced
-                .image_rect
-                .map(|rect| (rect.width as f32, rect.height as f32))
-                .unwrap_or((tileset.tile_width as f32, tileset.tile_height as f32));
+        if let Some((_, rect)) = tile_rect {
             if width == 0.0 {
-                width = tile_width;
+                width = rect.width as f32;
             }
             if height == 0.0 {
-                height = tile_height;
+                height = rect.height as f32;
             }
         }
 

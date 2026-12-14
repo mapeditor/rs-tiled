@@ -157,17 +157,23 @@ fn tile_objects_use_the_referenced_image_rect_for_collection_tiles() {
     let map = load_map(
         "orthogonal",
         r#"<tileset firstgid="1" name="collection" tilewidth="80" tileheight="60"
-                    tilecount="2" columns="0">
+                    tilecount="3" columns="0">
                <tile id="0" x="2" y="4" width="12" height="9">
                    <image source="cropped.png" width="30" height="24"/>
                </tile>
                <tile id="1"><image source="full.png" width="21" height="11"/></tile>
+               <tile id="2"/>
            </tileset>"#,
-        r#"<object id="1" gid="1"/><object id="2" gid="2"/>"#,
+        r#"<object id="1" gid="1"/><object id="2" gid="2"/>
+           <object id="3" gid="3" width="12"/>"#,
     );
     assert_eq!(
         bounds(&map),
-        [rect(0.0, -9.0, 12.0, 0.0), rect(0.0, -11.0, 21.0, 0.0)]
+        [
+            rect(0.0, -9.0, 12.0, 0.0),
+            rect(0.0, -11.0, 21.0, 0.0),
+            rect(0.0, 0.0, 12.0, 0.0),
+        ]
     );
 }
 
