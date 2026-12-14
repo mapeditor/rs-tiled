@@ -551,7 +551,25 @@ impl fmt::Display for Orientation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Gid(pub u32);
 
+pub(crate) struct TileFlags {
+    pub flip_h: bool,
+    pub flip_v: bool,
+    pub flip_d: bool,
+    pub rotate_hex_120: bool,
+}
+
 impl Gid {
+    /// Splits a stored tile GID into its ID and placement flags on all map orientations.
+    pub(crate) fn decode(bits: u32) -> (Self, TileFlags) {
+        let flags = TileFlags {
+            flip_h: bits & 0x8000_0000 != 0,
+            flip_v: bits & 0x4000_0000 != 0,
+            flip_d: bits & 0x2000_0000 != 0,
+            rotate_hex_120: bits & 0x1000_0000 != 0,
+        };
+        (Self(bits & 0x0fff_ffff), flags)
+    }
+
     /// The GID representing an empty tile in the map.
     #[allow(dead_code)]
     pub const EMPTY: Gid = Gid(0);

@@ -14,7 +14,7 @@ pub(crate) use util::decode_text;
 pub use finite::*;
 pub use infinite::*;
 
-/// Stores the internal tile gid about a layer tile, along with how it is flipped.
+/// Identifies a tile placement and stores its flip and rotation flags.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LayerTileData {
     /// The index of the tileset this tile's in, relative to the tile's map. Guaranteed to be a
@@ -27,8 +27,10 @@ pub struct LayerTileData {
     pub flip_h: bool,
     /// Whether this tile is flipped on its X axis (vertically).
     pub flip_v: bool,
-    /// Whether this tile is flipped diagonally.
+    /// A diagonal flip, or a 60-degree clockwise rotation on hexagonal maps.
     pub flip_d: bool,
+    /// A 120-degree clockwise rotation on hexagonal maps. Ignore this flag on other maps.
+    pub rotate_hex_120: bool,
 }
 
 impl LayerTileData {
@@ -49,20 +51,9 @@ impl LayerTileData {
         self.id
     }
 
-    const FLIPPED_HORIZONTALLY_FLAG: u32 = 0x80000000;
-    const FLIPPED_VERTICALLY_FLAG: u32 = 0x40000000;
-    const FLIPPED_DIAGONALLY_FLAG: u32 = 0x20000000;
-    const ALL_FLIP_FLAGS: u32 = Self::FLIPPED_HORIZONTALLY_FLAG
-        | Self::FLIPPED_VERTICALLY_FLAG
-        | Self::FLIPPED_DIAGONALLY_FLAG;
-
-    /// Creates a new [`LayerTileData`] from a [`Gid`] plus its flipping bits.
+    /// Creates a new [`LayerTileData`] from a [`Gid`] and its placement flags.
     pub(crate) fn from_bits(bits: u32, tilesets: &[MapTilesetGid]) -> Option<Self> {
-        let flags = bits & Self::ALL_FLIP_FLAGS;
-        let gid = Gid(bits & !Self::ALL_FLIP_FLAGS);
-        let flip_d = flags & Self::FLIPPED_DIAGONALLY_FLAG == Self::FLIPPED_DIAGONALLY_FLAG; // Swap x and y axis (anti-diagonally) [flips over y = -x line]
-        let flip_h = flags & Self::FLIPPED_HORIZONTALLY_FLAG == Self::FLIPPED_HORIZONTALLY_FLAG; // Flip tile over y axis
-        let flip_v = flags & Self::FLIPPED_VERTICALLY_FLAG == Self::FLIPPED_VERTICALLY_FLAG; // Flip tile over x axis
+        let (gid, flags) = Gid::decode(bits);
 
         if gid == Gid::EMPTY {
             None
@@ -73,9 +64,10 @@ impl LayerTileData {
             Some(Self {
                 tileset_index,
                 id,
-                flip_h,
-                flip_v,
-                flip_d,
+                flip_h: flags.flip_h,
+                flip_v: flags.flip_v,
+                flip_d: flags.flip_d,
+                rotate_hex_120: flags.rotate_hex_120,
             })
         }
     }
