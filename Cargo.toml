@@ -43,6 +43,10 @@ harness = false
 name = "access"
 harness = false
 
+[[bench]]
+name = "tile_iteration"
+harness = false
+
 [dependencies]
 base64 = "0.22.1"
 quick-xml = "0.31.0"

@@ -256,6 +256,54 @@ map_wrapper!(
 );
 
 impl<'map> InfiniteTileLayer<'map> {
+    pub(super) fn row_segments(
+        &self,
+        bounds: super::TileBounds,
+        left: bool,
+        up: bool,
+    ) -> impl Iterator<Item = super::RowSegment<'map>> + 'map + use<'map> {
+        let data = self.data;
+        let (min_cx, _) = ChunkData::tile_to_chunk_pos(bounds.min.0, 0);
+        let (max_cx, _) = ChunkData::tile_to_chunk_pos(bounds.max.0, 0);
+        super::scan_axis(bounds.min.1..=bounds.max.1, up).flat_map(move |y| {
+            let (_, cy) = ChunkData::tile_to_chunk_pos(0, y);
+            let row = (y - cy * ChunkData::HEIGHT as i32) as usize * ChunkData::WIDTH as usize;
+            super::scan_axis(min_cx..=max_cx, left).filter_map(move |cx| {
+                let chunk = data.get_chunk_data(cx, cy)?;
+                let x0 = cx * ChunkData::WIDTH as i32;
+                let first = bounds.min.0.max(x0);
+                let last = bounds.max.0.min(x0 + (ChunkData::WIDTH - 1) as i32);
+                let start = row + (first - x0) as usize;
+                let end = row + (last - x0) as usize;
+                Some((first, y, &chunk.tiles[start..=end]))
+            })
+        })
+    }
+
+    /// Iterates over occupied cells as ((x, y), tile), in unspecified order.
+    ///
+    /// Coordinates are absolute tile positions and may be negative. The
+    /// iterator scans cells in stored chunks without allocating or traversing
+    /// the space between chunks. Its order is not a rendering order.
+    #[inline]
+    pub fn tiles(&self) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
+        let map = self.map;
+        self.data.chunks.iter().flat_map(move |(&(cx, cy), chunk)| {
+            let x0 = cx * ChunkData::WIDTH as i32;
+            let y0 = cy * ChunkData::HEIGHT as i32;
+            chunk
+                .tiles
+                .chunks_exact(ChunkData::WIDTH as usize)
+                .enumerate()
+                .flat_map(move |(y, row)| {
+                    row.iter().enumerate().filter_map(move |(x, cell)| {
+                        cell.as_ref()
+                            .map(|data| ((x0 + x as i32, y0 + y as i32), LayerTile::new(map, data)))
+                    })
+                })
+        })
+    }
+
     /// Obtains the tile present at the position given.
     ///
     /// If the position is empty, this function will return [`None`].

@@ -78,6 +78,61 @@ map_wrapper!(
 );
 
 impl<'map> FiniteTileLayer<'map> {
+    /// Iterates over occupied cells as ((x, y), tile), in row-major order.
+    ///
+    /// Coordinates are tile positions, not pixels. This is storage order,
+    /// not necessarily the map's render order. The scan visits each stored
+    /// cell once, including empty cells, without allocating.
+    #[inline]
+    pub fn tiles(&self) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
+        let map = self.map;
+        let width = i32::try_from(self.data.width).unwrap_or(0) as usize;
+        let height = if width == 0 {
+            0
+        } else {
+            i32::try_from(self.data.height).unwrap_or(0) as usize
+        };
+        self.data
+            .tiles
+            .chunks(width.max(1))
+            .take(height)
+            .enumerate()
+            .flat_map(move |(y, row)| {
+                row.iter().enumerate().filter_map(move |(x, cell)| {
+                    cell.as_ref()
+                        .map(|data| ((x as i32, y as i32), LayerTile::new(map, data)))
+                })
+            })
+    }
+
+    pub(super) fn row_segments(
+        &self,
+        bounds: super::TileBounds,
+        up: bool,
+    ) -> impl Iterator<Item = super::RowSegment<'map>> + 'map + use<'map> {
+        let width = i32::try_from(self.width()).unwrap_or(0);
+        let height = i32::try_from(self.height()).unwrap_or(0);
+        let first = bounds.min.0.max(0);
+        let last = bounds.max.0.min(width - 1);
+        let min_y = bounds.min.1.max(0);
+        let max_y = bounds.max.1.min(height - 1);
+        let rows = self
+            .data
+            .tiles
+            .chunks(width.max(1) as usize)
+            .enumerate()
+            .take(if first <= last {
+                (max_y + 1).max(0) as usize
+            } else {
+                0
+            })
+            .skip(min_y as usize);
+        super::scan_axis(rows, up).filter_map(move |(y, row)| {
+            let end = ((last + 1) as usize).min(row.len());
+            Some((first, y as i32, row.get(first as usize..end)?))
+        })
+    }
+
     /// Returns the placed tile with its map context, or [`None`] for an empty or out-of-bounds cell.
     /// If the tileset lacks the tile definition, [`LayerTile::get_tile`] returns [`None`].
     ///

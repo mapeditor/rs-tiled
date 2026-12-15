@@ -64,6 +64,23 @@ fn test_gzip_and_zlib_encoded_and_raw_are_the_same() {
 }
 
 #[test]
+fn finite_tile_iterator_matches_coordinate_lookup() {
+    let map = Loader::new().load_tmx_map("assets/tiled_csv.tmx").unwrap();
+    let layer = as_finite(map.get_layer(0).unwrap().as_tile_layer().unwrap());
+    let expected: Vec<_> = (0..layer.height() as i32)
+        .flat_map(|y| {
+            (0..layer.width() as i32)
+                .filter_map(move |x| layer.get_tile(x, y).map(|tile| ((x, y), tile)))
+        })
+        .collect();
+    assert!(!expected.is_empty());
+    assert!(expected.len() < (layer.width() * layer.height()) as usize);
+    // The iterator borrows the map, not the temporary layer wrapper.
+    let occupied = as_finite(map.get_layer(0).unwrap().as_tile_layer().unwrap()).tiles();
+    assert_eq!(occupied.collect::<Vec<_>>(), expected);
+}
+
+#[test]
 fn test_external_tileset() {
     let mut loader = Loader::new();
 
