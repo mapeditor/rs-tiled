@@ -26,6 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 - Removed the `wasm` Cargo feature. Drop it from your dependency declaration.
 
+### Fixed
+- Color properties without a color set (saved by Tiled as an empty value) no
+  longer fail to load. They are read as fully transparent black.
+
 ## [0.16.1]
 ### Added
 - Exposed the TMX layer lock flag as `LayerData::locked`.

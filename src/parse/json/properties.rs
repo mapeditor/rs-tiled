@@ -1,7 +1,7 @@
 use serde::{Deserialize, Deserializer, de::Error};
 use serde_json::{Value, from_value};
 
-use crate::{Properties, PropertyValue};
+use crate::{Properties, PropertyValue, properties::UNSET_COLOR};
 
 #[derive(Deserialize)]
 struct Property {
@@ -43,6 +43,7 @@ impl TypedValue {
             Kind::Int => IntValue(from_value(value)?),
             Kind::Float => FloatValue(from_value(value)?),
             Kind::String => StringValue(from_value(value)?),
+            Kind::Color if value.as_str() == Some("") => ColorValue(UNSET_COLOR),
             Kind::Color => ColorValue(from_value(value)?),
             Kind::File => FileValue(from_value(value)?),
             Kind::Object => ObjectValue(from_value(value)?),

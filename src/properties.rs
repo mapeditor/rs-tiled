@@ -59,6 +59,14 @@ impl FromStr for Color {
     }
 }
 
+/// The value of a color property that has no color set.
+pub(crate) const UNSET_COLOR: Color = Color {
+    alpha: 0,
+    red: 0,
+    green: 0,
+    blue: 0,
+};
+
 /// Represents a custom property's value.
 ///
 /// Also read the [TMX docs](https://doc.mapeditor.org/en/stable/reference/tmx-map-format/#tmx-properties).
@@ -71,6 +79,7 @@ pub enum PropertyValue {
     /// A signed integer value. Corresponds to the `int` property type.
     IntValue(i32),
     /// A color value. Corresponds to the `color` property type.
+    /// A color property that has no color set yet is read as fully transparent black.
     ColorValue(Color),
     /// A string value. Corresponds to the `string` property type.
     StringValue(String),
@@ -114,7 +123,9 @@ impl PropertyValue {
                     description: err.to_string(),
                 }),
             },
-            "color" if value.len() > 1 => Color::from_str(&value)
+            // Tiled saves a color property without a color as an empty value.
+            "color" if value.is_empty() => Ok(PropertyValue::ColorValue(UNSET_COLOR)),
+            "color" => Color::from_str(&value)
                 .map(PropertyValue::ColorValue)
                 .map_err(|_| Error::InvalidPropertyValue {
                     description: "Couldn't parse color".to_string(),
