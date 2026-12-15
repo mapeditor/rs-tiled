@@ -1,4 +1,4 @@
-use std::{collections::HashMap, ops::RangeInclusive};
+use std::collections::HashMap;
 
 use crate::{
     Gid, Map, MapTilesetGid, Properties, RenderOrder, Result, Tile, TileId, Tileset,
@@ -169,7 +169,13 @@ impl TileBounds {
     }
 }
 
-fn scan_axis(mut values: RangeInclusive<i32>, decreasing: bool) -> impl Iterator<Item = i32> {
+// Leftmost x, y and a contiguous slice in increasing x order.
+type RowSegment<'a> = (i32, i32, &'a [Option<LayerTileData>]);
+
+fn scan_axis<I: DoubleEndedIterator>(
+    mut values: I,
+    decreasing: bool,
+) -> impl Iterator<Item = I::Item> {
     std::iter::from_fn(move || {
         if decreasing {
             values.next_back()
@@ -225,14 +231,33 @@ impl<'map> TileLayer<'map> {
     ) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
         let left = matches!(order, RenderOrder::LeftDown | RenderOrder::LeftUp);
         let up = matches!(order, RenderOrder::RightUp | RenderOrder::LeftUp);
-        let (finite, infinite) = match self {
-            Self::Finite(layer) => (Some(layer.tiles_in_rows(bounds, left, up)), None),
-            Self::Infinite(layer) => (None, Some(layer.tiles_in_rows(bounds, left, up))),
+        // Dispatch once per row segment so both layer types share the inner loop.
+        enum Rows<F, I> {
+            Finite(F),
+            Infinite(I),
+        }
+        let (map, mut rows) = match self {
+            Self::Finite(layer) => (layer.map, Rows::Finite(layer.row_segments(bounds, up))),
+            Self::Infinite(layer) => (
+                layer.map,
+                Rows::Infinite(layer.row_segments(bounds, left, up)),
+            ),
         };
-        finite
-            .into_iter()
-            .flatten()
-            .chain(infinite.into_iter().flatten())
+        let segments = std::iter::from_fn(move || {
+            if bounds.is_empty() {
+                return None;
+            }
+            match &mut rows {
+                Rows::Finite(rows) => rows.next(),
+                Rows::Infinite(rows) => rows.next(),
+            }
+        });
+        segments.flat_map(move |(x, y, row)| {
+            scan_axis(row.iter().enumerate(), left).filter_map(move |(i, cell)| {
+                let tile = LayerTile::new(map, cell.as_ref()?);
+                Some(((x + i as i32, y), tile))
+            })
+        })
     }
 
     /// The width of this layer, if finite, or `None` if infinite.

@@ -165,6 +165,36 @@ fn bench_viewport(c: &mut Criterion) {
                 .map(|((x, y), tile)| checksum(x, y, tile.id()))
                 .sum::<i64>()
         };
+        let iter_loop = |layer: &TileLayer<'_>| {
+            let mut total = 0;
+            for ((x, y), tile) in layer.tiles_in(bounds, RenderOrder::RightDown) {
+                total += checksum(x, y, tile.id());
+            }
+            total
+        };
+        assert_eq!(bounded(&layer), iter_loop(&layer));
+        group.bench_with_input(
+            criterion::BenchmarkId::new("loop", distant),
+            &layer,
+            |b, l| b.iter(|| black_box(iter_loop(black_box(l)))),
+        );
+        let point_loop = |layer: &TileLayer<'_>| {
+            let mut total = 0;
+            for y in bounds.min.1..=bounds.max.1 {
+                for x in bounds.min.0..=bounds.max.0 {
+                    if let Some(tile) = layer.get_tile(x, y) {
+                        total += checksum(x, y, tile.id());
+                    }
+                }
+            }
+            total
+        };
+        assert_eq!(bounded(&layer), point_loop(&layer));
+        group.bench_with_input(
+            criterion::BenchmarkId::new("points_loop", distant),
+            &layer,
+            |b, l| b.iter(|| black_box(point_loop(black_box(l)))),
+        );
         let whole_filtered = |infinite: &tiled::InfiniteTileLayer<'_>| {
             infinite
                 .tiles()

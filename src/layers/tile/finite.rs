@@ -105,31 +105,32 @@ impl<'map> FiniteTileLayer<'map> {
             })
     }
 
-    pub(super) fn tiles_in_rows(
+    pub(super) fn row_segments(
         &self,
         bounds: super::TileBounds,
-        left: bool,
         up: bool,
-    ) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
-        let layer = *self;
-        let min_x = bounds.min.0.max(0);
-        let max_x = bounds
-            .max
-            .0
-            .min(i32::try_from(self.width()).unwrap_or(0) - 1);
+    ) -> impl Iterator<Item = super::RowSegment<'map>> + 'map + use<'map> {
+        let width = i32::try_from(self.width()).unwrap_or(0);
+        let height = i32::try_from(self.height()).unwrap_or(0);
+        let first = bounds.min.0.max(0);
+        let last = bounds.max.0.min(width - 1);
         let min_y = bounds.min.1.max(0);
-        let max_y = bounds
-            .max
-            .1
-            .min(i32::try_from(self.height()).unwrap_or(0) - 1);
-        (min_x <= max_x)
-            .then_some(min_y..=max_y)
-            .into_iter()
-            .flat_map(move |ys| super::scan_axis(ys, up))
-            .flat_map(move |y| {
-                super::scan_axis(min_x..=max_x, left)
-                    .filter_map(move |x| layer.get_tile(x, y).map(|tile| ((x, y), tile)))
+        let max_y = bounds.max.1.min(height - 1);
+        let rows = self
+            .data
+            .tiles
+            .chunks(width.max(1) as usize)
+            .enumerate()
+            .take(if first <= last {
+                (max_y + 1).max(0) as usize
+            } else {
+                0
             })
+            .skip(min_y as usize);
+        super::scan_axis(rows, up).filter_map(move |(y, row)| {
+            let end = ((last + 1) as usize).min(row.len());
+            Some((first, y as i32, row.get(first as usize..end)?))
+        })
     }
 
     /// Returns the placed tile with its map context, or [`None`] for an empty or out-of-bounds cell.

@@ -256,35 +256,28 @@ map_wrapper!(
 );
 
 impl<'map> InfiniteTileLayer<'map> {
-    pub(super) fn tiles_in_rows(
+    pub(super) fn row_segments(
         &self,
         bounds: super::TileBounds,
         left: bool,
         up: bool,
-    ) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
-        let layer = *self;
+    ) -> impl Iterator<Item = super::RowSegment<'map>> + 'map + use<'map> {
+        let data = self.data;
         let (min_cx, _) = ChunkData::tile_to_chunk_pos(bounds.min.0, 0);
         let (max_cx, _) = ChunkData::tile_to_chunk_pos(bounds.max.0, 0);
-        (!bounds.is_empty())
-            .then_some(bounds.min.1..=bounds.max.1)
-            .into_iter()
-            .flat_map(move |ys| super::scan_axis(ys, up))
-            .flat_map(move |y| {
-                let (_, cy) = ChunkData::tile_to_chunk_pos(0, y);
-                let relative_y = y - cy * ChunkData::HEIGHT as i32;
-                super::scan_axis(min_cx..=max_cx, left)
-                    .filter_map(move |cx| layer.get_chunk(cx, cy).map(|chunk| (cx, chunk)))
-                    .flat_map(move |(cx, chunk)| {
-                        let x0 = cx * ChunkData::WIDTH as i32;
-                        let min_x = bounds.min.0.max(x0);
-                        let max_x = bounds.max.0.min(x0 + (ChunkData::WIDTH - 1) as i32);
-                        super::scan_axis(min_x..=max_x, left).filter_map(move |x| {
-                            chunk
-                                .get_tile(x - x0, relative_y)
-                                .map(|tile| ((x, y), tile))
-                        })
-                    })
+        super::scan_axis(bounds.min.1..=bounds.max.1, up).flat_map(move |y| {
+            let (_, cy) = ChunkData::tile_to_chunk_pos(0, y);
+            let row = (y - cy * ChunkData::HEIGHT as i32) as usize * ChunkData::WIDTH as usize;
+            super::scan_axis(min_cx..=max_cx, left).filter_map(move |cx| {
+                let chunk = data.get_chunk_data(cx, cy)?;
+                let x0 = cx * ChunkData::WIDTH as i32;
+                let first = bounds.min.0.max(x0);
+                let last = bounds.max.0.min(x0 + (ChunkData::WIDTH - 1) as i32);
+                let start = row + (first - x0) as usize;
+                let end = row + (last - x0) as usize;
+                Some((first, y, &chunk.tiles[start..=end]))
             })
+        })
     }
 
     /// Iterates over occupied cells as ((x, y), tile), in unspecified order.
