@@ -28,7 +28,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - Color properties without a color set (saved by Tiled as an empty value) no
-  longer fail to load. They are read as fully transparent black.
+  longer fail to load. They are read as opaque black.
 
 ## [0.16.1]
 ### Added

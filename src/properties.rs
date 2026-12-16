@@ -61,7 +61,7 @@ impl FromStr for Color {
 
 /// The value of a color property that has no color set.
 pub(crate) const UNSET_COLOR: Color = Color {
-    alpha: 0,
+    alpha: 0xff,
     red: 0,
     green: 0,
     blue: 0,
@@ -79,7 +79,7 @@ pub enum PropertyValue {
     /// A signed integer value. Corresponds to the `int` property type.
     IntValue(i32),
     /// A color value. Corresponds to the `color` property type.
-    /// A color property that has no color set yet is read as fully transparent black.
+    /// A color property that has no color set yet is read as opaque black.
     ColorValue(Color),
     /// A string value. Corresponds to the `string` property type.
     StringValue(String),

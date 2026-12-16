@@ -3,7 +3,7 @@ use std::{io::Cursor, path::Path};
 use tiled::{Color, Loader, PropertyValue};
 
 const UNSET: PropertyValue = PropertyValue::ColorValue(Color {
-    alpha: 0,
+    alpha: 0xff,
     red: 0,
     green: 0,
     blue: 0,
