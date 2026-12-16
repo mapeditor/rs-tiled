@@ -213,6 +213,25 @@ impl<'map> TileLayer<'map> {
         }
     }
 
+    /// Iterates over the occupied cells in either kind of tile layer.
+    ///
+    /// Coordinates are absolute tile positions. The iterator does not allocate
+    /// or guarantee a rendering order. Use [`Self::tiles_in`] for ordered queries.
+    pub fn tiles(&self) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
+        enum Tiles<F, I> {
+            Finite(F),
+            Infinite(I),
+        }
+        let mut tiles = match self {
+            Self::Finite(layer) => Tiles::Finite(layer.tiles()),
+            Self::Infinite(layer) => Tiles::Infinite(layer.tiles()),
+        };
+        std::iter::from_fn(move || match &mut tiles {
+            Tiles::Finite(tiles) => tiles.next(),
+            Tiles::Infinite(tiles) => tiles.next(),
+        })
+    }
+
     /// Iterates over occupied cells inside inclusive bounds in the requested row order.
     ///
     /// Finishes each row before advancing to the next, including across internal

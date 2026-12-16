@@ -79,16 +79,10 @@ fn lookup_scan(layer: &TileLayer<'_>) -> i64 {
 }
 
 fn iterator_scan(layer: &TileLayer<'_>) -> i64 {
-    match layer {
-        TileLayer::Finite(layer) => layer
-            .tiles()
-            .map(|((x, y), tile)| checksum(x, y, tile.id()))
-            .sum(),
-        TileLayer::Infinite(layer) => layer
-            .tiles()
-            .map(|((x, y), tile)| checksum(x, y, tile.id()))
-            .sum(),
-    }
+    layer
+        .tiles()
+        .map(|((x, y), tile)| checksum(x, y, tile.id()))
+        .sum()
 }
 
 fn bench_tile_iteration(c: &mut Criterion) {

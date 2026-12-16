@@ -13,7 +13,7 @@ use sfml::{
     window::{ContextSettings, Key, Style},
 };
 use std::{env, path::PathBuf, time::Duration};
-use tiled::{FiniteTileLayer, Loader, Map};
+use tiled::{Loader, Map, RenderOrder, TileBounds, TileLayer};
 use tilesheet::Tilesheet;
 
 /// A path to the map to display.
@@ -45,11 +45,9 @@ impl Level {
             .layers()
             .filter_map(|layer| {
                 Some(generate_mesh(
-                    match &layer.as_tile_layer()? {
-                        tiled::TileLayer::Finite(f) => f,
-                        tiled::TileLayer::Infinite(_) => panic!("Infinite maps not supported"),
-                    },
+                    &layer.as_tile_layer()?,
                     &tilesheet,
+                    map.render_order,
                 ))
             })
             .collect();
@@ -63,18 +61,20 @@ impl Level {
 }
 
 /// Generates a vertex mesh from a tile layer for rendering.
-fn generate_mesh(layer: &FiniteTileLayer, tilesheet: &Tilesheet) -> QuadMesh {
-    let (width, height) = (layer.width() as usize, layer.height() as usize);
-    let mut mesh = QuadMesh::with_capacity(width * height);
-    for x in 0..width as i32 {
-        for y in 0..height as i32 {
-            if let Some(tile) = layer.get_tile(x, y) {
-                let uv = tilesheet.tile_rect(tile.id());
-                mesh.add_quad(Vector2f::new(x as f32, y as f32), 1., uv);
-            }
-        }
+fn generate_mesh(layer: &TileLayer<'_>, tilesheet: &Tilesheet, order: RenderOrder) -> QuadMesh {
+    let (Some(width), Some(height)) = (layer.width(), layer.height()) else {
+        panic!("Infinite maps not supported");
+    };
+    let mut mesh = QuadMesh::with_capacity(width as usize * height as usize);
+    if width == 0 || height == 0 {
+        return mesh;
     }
-
+    // This orthogonal example renders the entire finite layer, skipping empty cells.
+    let bounds = TileBounds::new((0, 0), ((width - 1) as i32, (height - 1) as i32));
+    for ((x, y), tile) in layer.tiles_in(bounds, order) {
+        let uv = tilesheet.tile_rect(tile.id());
+        mesh.add_quad(Vector2f::new(x as f32, y as f32), 1., uv);
+    }
     mesh
 }
 

@@ -78,6 +78,8 @@ fn finite_tile_iterator_matches_coordinate_lookup() {
     // The iterator borrows the map, not the temporary layer wrapper.
     let occupied = as_finite(map.get_layer(0).unwrap().as_tile_layer().unwrap()).tiles();
     assert_eq!(occupied.collect::<Vec<_>>(), expected);
+    let occupied = map.get_layer(0).unwrap().as_tile_layer().unwrap().tiles();
+    assert_eq!(occupied.collect::<Vec<_>>(), expected);
 }
 
 #[test]

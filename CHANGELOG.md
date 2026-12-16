@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added `Loader::load_map` and `Loader::load_tileset`, with Tiled JSON support
   available through the optional `json` feature. Use `Loader::load_json_map`
   or `Loader::load_json_tileset` to read JSON regardless of the extension. (#108)
+- Added occupied-cell iterators for finite and infinite tile layers, plus
+  `TileLayer::tiles_in` for bounded, row-ordered queries. (#372)
 
 ### Changed
 - Zstandard compression support is now opt-in. Enable the `zstd` Cargo feature

@@ -48,6 +48,15 @@ fn test_unaligned_overlapping_chunks() {
         seen.len(),
         expected.values().filter(|&&bits| bits != 0).count()
     );
+    let unified: Vec<_> = map
+        .get_layer(0)
+        .unwrap()
+        .as_tile_layer()
+        .unwrap()
+        .tiles()
+        .collect();
+    assert_eq!(unified.len(), seen.len());
+    assert_eq!(unified.into_iter().collect::<HashMap<_, _>>(), seen);
     for (&(x, y), &bits) in &expected {
         assert_eq!(seen.get(&(x, y)).copied(), layer.get_tile(x, y));
         assert_eq!(seen.contains_key(&(x, y)), bits != 0);
