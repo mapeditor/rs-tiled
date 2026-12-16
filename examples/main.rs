@@ -13,20 +13,9 @@ fn main() {
         print!("Layer \"{}\":\n\t", layer.name);
 
         match layer.layer_type() {
-            tiled::LayerType::Tiles(layer) => match layer {
-                tiled::TileLayer::Finite(data) => println!(
-                    "Finite tile layer with width = {} and height = {}; ID of tile @ (0,0): {}",
-                    data.width(),
-                    data.height(),
-                    data.get_tile(0, 0).unwrap().id()
-                ),
-                tiled::TileLayer::Infinite(data) => {
-                    println!(
-                        "Infinite tile layer; Tile @ (-5, 0) = {:?}",
-                        data.get_tile(-5, 0)
-                    )
-                }
-            },
+            tiled::LayerType::Tiles(layer) => {
+                println!("Tile layer with {} occupied cells", layer.tiles().count())
+            }
             tiled::LayerType::Objects(layer) => {
                 println!("Object layer with {} objects", layer.objects().len())
             }

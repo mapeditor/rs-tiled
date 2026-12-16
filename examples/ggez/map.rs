@@ -4,7 +4,6 @@ use ggez::{
     Context, GameResult,
     graphics::{self, Canvas, DrawParam, InstanceArray},
 };
-use tiled::TileLayer;
 
 pub struct MapHandler {
     map: tiled::Map,
@@ -33,14 +32,6 @@ impl MapHandler {
         })
     }
 
-    pub fn width(&self) -> u32 {
-        self.map.width
-    }
-
-    pub fn height(&self) -> u32 {
-        self.map.height
-    }
-
     pub fn tile_width(&self) -> u32 {
         self.map.tile_width
     }
@@ -49,13 +40,16 @@ impl MapHandler {
         self.map.tile_height
     }
 
-    pub fn bounds(&self) -> graphics::Rect {
-        graphics::Rect::new(
+    pub fn bounds(&self) -> Option<graphics::Rect> {
+        if self.map.infinite() {
+            return None;
+        }
+        Some(graphics::Rect::new(
             0.0,
             0.0,
-            (self.width() * self.tile_width()) as f32,
-            (self.height() * self.tile_height()) as f32,
-        )
+            self.map.width as f32 * self.tile_width() as f32,
+            self.map.height as f32 * self.tile_height() as f32,
+        ))
     }
 
     pub fn background_color(&self) -> Option<graphics::Color> {
@@ -129,112 +123,83 @@ impl MapHandler {
             .filter_map(|l| Some((l, l.as_tile_layer()?)));
 
         for (i, (layer, tl)) in tile_layers.enumerate() {
-            match &tl {
-                TileLayer::Finite(d) => {
-                    // Create a sprite batch for each tileset
-                    // This needs to be done per layer otherwise the depth will be wrong when using tilesets on multiple layers
-                    let mut ts_sizes_and_batches = HashMap::new();
-                    for ts in self.map.tilesets().iter() {
-                        if let Some(img) = self.tileset_image_cache.get(&ts.name) {
-                            // img.clone() here is cheap, as it is just an Arc'ed handle (see docs for `ggez::graphics::Image`)
-                            let batch = InstanceArray::new(ctx, img.clone());
-                            ts_sizes_and_batches
-                                .insert(ts.name.clone(), (batch, (img.width(), img.height())));
-                        }
-                    }
-
-                    let width = d.width();
-                    let height = d.height();
-
-                    let secs_since_start = ctx.time.time_since_start().as_secs_f32();
-
-                    // Iterate through every tile in the layer
-                    for x in 0..width as i32 {
-                        for y in 0..height as i32 {
-                            if let Some(tile) = d.get_tile(x, y) {
-                                // Get tile's rectangle in the tileset texture
-                                let ts = tile.get_tileset();
-                                if let Some((batch, ts_size)) =
-                                    ts_sizes_and_batches.get_mut(&ts.name)
-                                {
-                                    let mut dx = x as f32 * self.map.tile_width as f32
-                                        + parallax_pan.0 * (layer.parallax_x - 1.0);
-                                    let mut dy = y as f32 * self.map.tile_height as f32
-                                        + parallax_pan.1 * (layer.parallax_y - 1.0);
-
-                                    if self.example_animate {
-                                        dx += (secs_since_start - x as f32 * 0.3 + i as f32 * 0.25)
-                                            .sin()
-                                            * 20.0;
-                                        dy += (secs_since_start * 1.25
-                                            + y as f32 * 0.3
-                                            + i as f32 * 0.25)
-                                            .cos()
-                                            * 20.0;
-                                    }
-
-                                    // Handle tile rotation and mirroring
-                                    let offset_x = self.tile_width() as f32 / 2.0;
-                                    let offset_y = self.tile_height() as f32 / 2.0;
-
-                                    let Some((_, rect)) = ts.tile_image_rect(tile.id()) else {
-                                        continue;
-                                    };
-                                    let (texture_width, texture_height) =
-                                        (ts_size.0 as f32, ts_size.1 as f32);
-                                    let src = graphics::Rect::new(
-                                        rect.x as f32 / texture_width,
-                                        rect.y as f32 / texture_height,
-                                        rect.width as f32 / texture_width,
-                                        rect.height as f32 / texture_height,
-                                    );
-                                    let mut draw_param = DrawParam::default()
-                                        .src(src)
-                                        .offset([offset_x, offset_y])
-                                        .dest([dx + offset_x, dy + offset_y])
-                                        .color(ggez::graphics::Color::from_rgba(
-                                            0xFF,
-                                            0xFF,
-                                            0xFF,
-                                            (layer.opacity * 255.0) as u8,
-                                        ));
-
-                                    let (fd, fh, fv) = (tile.flip_d, tile.flip_h, tile.flip_v);
-
-                                    draw_param = if fd {
-                                        match (fh, fv) {
-                                            (true, true) => {
-                                                draw_param.scale([-1.0, 1.0]).rotation(FRAC_PI_2)
-                                            }
-                                            (true, false) => draw_param.rotation(FRAC_PI_2),
-                                            (false, true) => draw_param.rotation(-FRAC_PI_2),
-                                            (false, false) => {
-                                                draw_param.scale([-1.0, 1.0]).rotation(-FRAC_PI_2)
-                                            }
-                                        }
-                                    } else {
-                                        let sx = if fh { -1.0 } else { 1.0 };
-                                        let sy = if fv { -1.0 } else { 1.0 };
-                                        draw_param.scale([sx, sy])
-                                    };
-
-                                    batch.push(draw_param);
-                                }
-                            }
-                        }
-                    }
-
-                    layer_batches.insert(
-                        layer.id(),
-                        ts_sizes_and_batches.into_values().map(|sb| sb.0).collect(),
-                    );
-                }
-                TileLayer::Infinite(_) => {
-                    // Repeat the same process, but make use of chunks as well...
-                    // A bit more complicated, so for simplicity's sake, not implemented here
-                    unimplemented!()
+            // Create a sprite batch for each tileset
+            // This needs to be done per layer otherwise the depth will be wrong when using tilesets on multiple layers
+            let mut ts_sizes_and_batches = HashMap::new();
+            for ts in self.map.tilesets().iter() {
+                if let Some(img) = self.tileset_image_cache.get(&ts.name) {
+                    // img.clone() here is cheap, as it is just an Arc'ed handle (see docs for `ggez::graphics::Image`)
+                    let batch = InstanceArray::new(ctx, img.clone());
+                    ts_sizes_and_batches
+                        .insert(ts.name.clone(), (batch, (img.width(), img.height())));
                 }
             }
+
+            let secs_since_start = ctx.time.time_since_start().as_secs_f32();
+
+            for ((x, y), tile) in tl.tiles() {
+                // Get tile's rectangle in the tileset texture
+                let ts = tile.get_tileset();
+                if let Some((batch, ts_size)) = ts_sizes_and_batches.get_mut(&ts.name) {
+                    let mut dx = x as f32 * self.map.tile_width as f32
+                        + parallax_pan.0 * (layer.parallax_x - 1.0);
+                    let mut dy = y as f32 * self.map.tile_height as f32
+                        + parallax_pan.1 * (layer.parallax_y - 1.0);
+
+                    if self.example_animate {
+                        dx += (secs_since_start - x as f32 * 0.3 + i as f32 * 0.25).sin() * 20.0;
+                        dy += (secs_since_start * 1.25 + y as f32 * 0.3 + i as f32 * 0.25).cos()
+                            * 20.0;
+                    }
+
+                    // Handle tile rotation and mirroring
+                    let offset_x = self.tile_width() as f32 / 2.0;
+                    let offset_y = self.tile_height() as f32 / 2.0;
+
+                    let Some((_, rect)) = ts.tile_image_rect(tile.id()) else {
+                        continue;
+                    };
+                    let (texture_width, texture_height) = (ts_size.0 as f32, ts_size.1 as f32);
+                    let src = graphics::Rect::new(
+                        rect.x as f32 / texture_width,
+                        rect.y as f32 / texture_height,
+                        rect.width as f32 / texture_width,
+                        rect.height as f32 / texture_height,
+                    );
+                    let mut draw_param = DrawParam::default()
+                        .src(src)
+                        .offset([offset_x, offset_y])
+                        .dest([dx + offset_x, dy + offset_y])
+                        .color(ggez::graphics::Color::from_rgba(
+                            0xFF,
+                            0xFF,
+                            0xFF,
+                            (layer.opacity * 255.0) as u8,
+                        ));
+
+                    let (fd, fh, fv) = (tile.flip_d, tile.flip_h, tile.flip_v);
+
+                    draw_param = if fd {
+                        match (fh, fv) {
+                            (true, true) => draw_param.scale([-1.0, 1.0]).rotation(FRAC_PI_2),
+                            (true, false) => draw_param.rotation(FRAC_PI_2),
+                            (false, true) => draw_param.rotation(-FRAC_PI_2),
+                            (false, false) => draw_param.scale([-1.0, 1.0]).rotation(-FRAC_PI_2),
+                        }
+                    } else {
+                        let sx = if fh { -1.0 } else { 1.0 };
+                        let sy = if fv { -1.0 } else { 1.0 };
+                        draw_param.scale([sx, sy])
+                    };
+
+                    batch.push(draw_param);
+                }
+            }
+
+            layer_batches.insert(
+                layer.id(),
+                ts_sizes_and_batches.into_values().map(|sb| sb.0).collect(),
+            );
         }
 
         layer_batches

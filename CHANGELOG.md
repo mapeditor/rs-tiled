@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and `Tileset::tile_uvs` for the source image and normalized texture coordinates.
 - Exposed the hexagonal 120-degree rotation flag as `rotate_hex_120` on layer
   tiles and tile objects, and excluded it from tile ID lookup.
+- Added occupied-cell iterators for finite and infinite tile layers, plus
+  `TileLayer::tiles_in` for bounded, row-ordered queries. (#372)
 
 ### Changed
 - Zstandard compression support is now opt-in. Enable the `zstd` Cargo feature

@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 
 use crate::{
-    Gid, Map, MapTilesetGid, Properties, Result, Tile, TileId, Tileset, parse_properties,
+    Gid, Map, MapTilesetGid, Properties, RenderOrder, Result, Tile, TileId, Tileset,
+    parse_properties,
     util::{get_attrs, map_wrapper, parse_tag},
 };
 
@@ -137,6 +138,84 @@ impl<'map> LayerTile<'map> {
     }
 }
 
+/// An inclusive rectangle in absolute tile coordinates.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TileBounds {
+    /// Smallest X and Y coordinates.
+    pub min: (i32, i32),
+    /// Largest X and Y coordinates, included in the bounds.
+    pub max: (i32, i32),
+}
+
+impl TileBounds {
+    /// Creates bounds from inclusive lower and upper corners.
+    ///
+    /// If either minimum exceeds its maximum, the bounds are empty.
+    pub const fn new(min: (i32, i32), max: (i32, i32)) -> Self {
+        Self { min, max }
+    }
+
+    /// Returns whether either axis is empty.
+    pub const fn is_empty(self) -> bool {
+        self.min.0 > self.max.0 || self.min.1 > self.max.1
+    }
+}
+
+// Select the storage layout once per row in next() and once per scan in fold().
+enum LayerRows<F, I> {
+    Finite(F),
+    Infinite(I),
+}
+
+impl<F: Iterator, I: Iterator<Item = F::Item>> Iterator for LayerRows<F, I> {
+    type Item = F::Item;
+
+    #[inline]
+    fn next(&mut self) -> Option<Self::Item> {
+        match self {
+            Self::Finite(iter) => iter.next(),
+            Self::Infinite(iter) => iter.next(),
+        }
+    }
+
+    #[inline]
+    fn fold<B, G: FnMut(B, Self::Item) -> B>(self, init: B, f: G) -> B {
+        match self {
+            Self::Finite(iter) => iter.fold(init, f),
+            Self::Infinite(iter) => iter.fold(init, f),
+        }
+    }
+}
+
+// Leftmost x, y and a contiguous slice in increasing x order.
+type RowSegment<'a> = (i32, i32, &'a [Option<LayerTileData>]);
+
+#[inline]
+fn occupied_tiles<'map>(
+    map: &'map Map,
+    rows: impl Iterator<Item = RowSegment<'map>> + 'map,
+) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map {
+    rows.flat_map(move |(x, y, row)| {
+        row.iter().enumerate().filter_map(move |(i, cell)| {
+            let tile = LayerTile::new(map, cell.as_ref()?);
+            Some(((x + i as i32, y), tile))
+        })
+    })
+}
+
+fn scan_axis<I: DoubleEndedIterator>(
+    mut values: I,
+    decreasing: bool,
+) -> impl Iterator<Item = I::Item> {
+    std::iter::from_fn(move || {
+        if decreasing {
+            values.next_back()
+        } else {
+            values.next()
+        }
+    })
+}
+
 /// A map layer containing tiles in some way. May be finite or infinite.
 #[derive(Debug)]
 pub enum TileLayer<'map> {
@@ -163,6 +242,53 @@ impl<'map> TileLayer<'map> {
             TileLayer::Finite(finite) => finite.get_tile(x, y),
             TileLayer::Infinite(infinite) => infinite.get_tile(x, y),
         }
+    }
+
+    /// Iterates over the occupied cells in either kind of tile layer.
+    ///
+    /// Coordinates are absolute tile positions. The iterator does not allocate
+    /// or guarantee a rendering order. Use [`Self::tiles_in`] for ordered queries.
+    #[inline]
+    pub fn tiles(&self) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
+        let (map, rows) = match self {
+            Self::Finite(layer) => (layer.map, LayerRows::Finite(layer.rows())),
+            Self::Infinite(layer) => (layer.map, LayerRows::Infinite(layer.rows())),
+        };
+        occupied_tiles(map, rows)
+    }
+
+    /// Iterates over occupied cells inside inclusive bounds in the requested row order.
+    ///
+    /// Finishes each row before advancing to the next, including across internal
+    /// chunk boundaries. Finite layers clip to their dimensions; infinite layers
+    /// look up only chunk segments intersecting the query and skip missing chunks.
+    /// Work still grows with the queried area, so prefer a tight viewport on a
+    /// sparse map. Coordinates are absolute tile positions. The iterator does not allocate.
+    ///
+    /// For orthogonal maps, pass [`Map::render_order`]. For other orientations the
+    /// order still applies to the tile grid; it is not a projected rendering order.
+    /// In particular, this does not traverse isometric diagonals.
+    pub fn tiles_in(
+        &self,
+        bounds: TileBounds,
+        order: RenderOrder,
+    ) -> impl Iterator<Item = ((i32, i32), LayerTile<'map>)> + 'map + use<'map> {
+        let left = matches!(order, RenderOrder::LeftDown | RenderOrder::LeftUp);
+        let up = matches!(order, RenderOrder::RightUp | RenderOrder::LeftUp);
+        // Dispatch once per row segment so both layer types share the inner loop.
+        let (map, segments) = match self {
+            Self::Finite(layer) => (layer.map, LayerRows::Finite(layer.row_segments(bounds, up))),
+            Self::Infinite(layer) => (
+                layer.map,
+                LayerRows::Infinite(layer.row_segments(bounds, left, up)),
+            ),
+        };
+        segments.flat_map(move |(x, y, row)| {
+            scan_axis(row.iter().enumerate(), left).filter_map(move |(i, cell)| {
+                let tile = LayerTile::new(map, cell.as_ref()?);
+                Some(((x + i as i32, y), tile))
+            })
+        })
     }
 
     /// The width of this layer, if finite, or `None` if infinite.

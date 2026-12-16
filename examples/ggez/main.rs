@@ -157,16 +157,15 @@ impl Game {
 
         self.map.draw(ctx, canvas, draw_param, self.pan)?;
 
-        // Draw bounds
-
-        let rect = self.map.bounds();
-        let r1 = graphics::Mesh::new_rectangle(
-            ctx,
-            graphics::DrawMode::stroke(2.0 / self.scale),
-            rect,
-            graphics::Color::from_rgb_u32(0x888888),
-        )?;
-        canvas.draw(&r1, draw_param);
+        if let Some(rect) = self.map.bounds() {
+            let outline = graphics::Mesh::new_rectangle(
+                ctx,
+                graphics::DrawMode::stroke(2.0 / self.scale),
+                rect,
+                graphics::Color::from_rgb_u32(0x888888),
+            )?;
+            canvas.draw(&outline, draw_param);
+        }
 
         Ok(())
     }
