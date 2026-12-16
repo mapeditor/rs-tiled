@@ -7,9 +7,9 @@ mod map;
 mod res_reader;
 
 use ggez::{
-    Context, GameResult,
-    event::{self, MouseButton},
+    Context, GameResult, event,
     graphics::{self, DrawParam},
+    input::mouse::MouseButton,
     mint::Point2,
     *,
 };
@@ -65,7 +65,7 @@ impl Game {
     }
 }
 
-impl event::EventHandler<ggez::GameError> for Game {
+impl event::EventHandler for Game {
     fn update(&mut self, _ctx: &mut Context) -> GameResult {
         Ok(())
     }
@@ -91,7 +91,7 @@ impl event::EventHandler<ggez::GameError> for Game {
     fn mouse_button_down_event(
         &mut self,
         _ctx: &mut Context,
-        button: event::MouseButton,
+        button: MouseButton,
         _x: f32,
         _y: f32,
     ) -> Result<(), GameError> {
@@ -113,8 +113,8 @@ impl event::EventHandler<ggez::GameError> for Game {
         dy: f32,
     ) -> Result<(), GameError> {
         // Left or middle click + drag pans the map around
-        if ctx.mouse.button_pressed(event::MouseButton::Left)
-            || ctx.mouse.button_pressed(event::MouseButton::Middle)
+        if ctx.mouse.button_pressed(MouseButton::Left)
+            || ctx.mouse.button_pressed(MouseButton::Middle)
         {
             self.pan.0 += dx;
             self.pan.1 += dy;
