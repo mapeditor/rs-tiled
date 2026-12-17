@@ -129,6 +129,33 @@ mod json {
     }
 
     #[test]
+    fn image_layer_without_image() {
+        // Tiled writes "image":"" for an image layer without an image, where
+        // TMX leaves out the <image> element.
+        let map = br#"{"type":"map","version":"1.10","orientation":"orthogonal","width":1,"height":1,
+          "tilewidth":8,"tileheight":8,"layers":[
+            {"type":"imagelayer","id":1,"name":"Empty","image":"","x":0,"y":0,"opacity":1,"visible":true},
+            {"type":"imagelayer","id":2,"name":"Set","image":"bg.png","imagewidth":4,"imageheight":2,
+             "x":0,"y":0,"opacity":1,"visible":true}
+          ]}"#;
+        let map = Loader::with_reader(|_: &Path| Ok::<_, io::Error>(&map[..]))
+            .load_map("maps/map.tmj")
+            .unwrap();
+        let image = |i| {
+            map.get_layer(i)
+                .unwrap()
+                .as_image_layer()
+                .unwrap()
+                .image
+                .clone()
+        };
+        assert_eq!(image(0), None);
+        let set = image(1).unwrap();
+        assert_eq!(set.source, Path::new("maps/bg.png"));
+        assert_eq!((set.width, set.height), (4, 2));
+    }
+
+    #[test]
     fn compressed_chunks_and_embedded_tileset() {
         let map = br#"{"type":"map","version":"1.10","orientation":"orthogonal","infinite":true,
           "width":0,"height":0,"tilewidth":16,"tileheight":16,

@@ -75,12 +75,15 @@ pub(super) struct ImageFields {
 
 impl ImageFields {
     pub(super) fn resolve(self, dir: &std::path::Path) -> Option<Image> {
-        self.image.map(|path| Image {
-            source: dir.join(path),
-            width: self.imagewidth,
-            height: self.imageheight,
-            transparent_colour: self.transparentcolor,
-        })
+        // Tiled writes an empty path for an image layer without an image.
+        self.image
+            .filter(|path| !path.is_empty())
+            .map(|path| Image {
+                source: dir.join(path),
+                width: self.imagewidth,
+                height: self.imageheight,
+                transparent_colour: self.transparentcolor,
+            })
     }
 }
 
