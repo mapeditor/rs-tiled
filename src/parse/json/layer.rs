@@ -65,7 +65,8 @@ enum LayerKind {
 
 #[derive(Deserialize)]
 pub(super) struct ImageFields {
-    image: Option<String>,
+    #[serde(default)]
+    image: String,
     #[serde(default)]
     imagewidth: i32,
     #[serde(default)]
@@ -75,8 +76,12 @@ pub(super) struct ImageFields {
 
 impl ImageFields {
     pub(super) fn resolve(self, dir: &std::path::Path) -> Option<Image> {
-        self.image.map(|path| Image {
-            source: dir.join(path),
+        // Tiled writes an empty path for an image layer without an image.
+        if self.image.is_empty() {
+            return None;
+        }
+        Some(Image {
+            source: dir.join(self.image),
             width: self.imagewidth,
             height: self.imageheight,
             transparent_colour: self.transparentcolor,

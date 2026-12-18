@@ -31,6 +31,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - Color properties without a color set (saved by Tiled as an empty value) no
   longer fail to load. They are read as opaque black.
+- Image layers without an image in JSON maps (saved by Tiled as an empty
+  path) now have no image, like in TMX, instead of pointing at the map's
+  directory.
 
 ## [0.16.1]
 ### Added
