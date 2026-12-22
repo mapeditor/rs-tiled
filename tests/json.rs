@@ -26,6 +26,24 @@ fn json_requires_feature() {
     ));
 }
 
+#[cfg(all(feature = "xml", not(feature = "json")))]
+#[test]
+fn xml_map_rejects_json_template() {
+    use std::{io, path::Path};
+
+    let map = br#"<map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="16" tileheight="16">
+        <objectgroup><object id="1" template="enemy.tj" x="0" y="0"/></objectgroup>
+    </map>"#;
+    let mut loader = Loader::with_reader(|path: &Path| {
+        assert_eq!(path, Path::new("map.tmx"));
+        io::Result::Ok(&map[..])
+    });
+    assert!(matches!(
+        loader.load_map("map.tmx"),
+        Err(tiled::Error::JsonFeatureDisabled)
+    ));
+}
+
 #[cfg(feature = "json")]
 mod json {
     #[cfg(feature = "xml")]

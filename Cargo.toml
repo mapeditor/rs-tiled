@@ -13,8 +13,8 @@ include = ["src/**/*.rs", "README.md", "LICENSE", "CHANGELOG.md"]
 
 [features]
 default = ["xml"]
-xml = ["dep:quick-xml"]
-json = ["serde/derive", "serde_json"]
+xml = ["dep:quick-xml", "dep:flate2"]
+json = ["serde/derive", "serde_json", "dep:flate2"]
 world = ["regex", "serde_json", "serde_regex", "serde/derive"]
 example-sfml = ["dep:sfml"]
 example-ggez = ["dep:ggez"]
@@ -57,7 +57,7 @@ harness = false
 base64 = "0.22.1"
 quick-xml = { version = "0.31.0", optional = true }
 zstd = { version = "0.13.1", optional = true, default-features = false }
-flate2 = "1.0.28"
+flate2 = { version = "1.0.28", optional = true }
 serde = { version = "1.0.216", optional = true }
 serde_json = { version = "1.0.133", optional = true }
 serde_regex = { version = "1.1.0", optional = true }
