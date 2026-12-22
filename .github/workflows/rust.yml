@@ -31,6 +31,9 @@ jobs:
 
     - name: Run tests
       run: cargo test --all-features --verbose
+
+    - name: Test without the XML parser
+      run: cargo test --no-default-features --features json,world
   
   wasm:
     runs-on: ubuntu-24.04

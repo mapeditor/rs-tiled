@@ -46,6 +46,8 @@ impl<Reader: ResourceReader> Loader<DefaultResourceCache, Reader> {
     ///
     /// ## Example
     /// ```
+    /// # #[cfg(not(feature = "xml"))] fn main() {}
+    /// # #[cfg(feature = "xml")]
     /// # fn main() -> tiled::Result<()> {
     /// use std::{sync::Arc, path::Path};
     ///
@@ -93,6 +95,8 @@ impl<Cache: ResourceCache, Reader: ResourceReader> Loader<Cache, Reader> {
     ///
     /// ## Example
     /// ```
+    /// # #[cfg(not(feature = "xml"))] fn main() {}
+    /// # #[cfg(feature = "xml")]
     /// # fn main() -> tiled::Result<()> {
     /// use std::{sync::Arc, path::Path};
     ///
@@ -163,13 +167,13 @@ impl<Cache: ResourceCache, Reader: ResourceReader> Loader<Cache, Reader> {
     }
 
     /// Loads a map by extension. `.tmj` and `.json` require the `json` feature;
-    /// all other paths use the TMX parser. External resources are cached.
+    /// all other paths require `xml` and use the TMX parser. External resources are cached.
     pub fn load_map(&mut self, path: impl AsRef<Path>) -> Result<Map> {
         crate::parse::parse_map(path.as_ref(), &mut self.reader, &mut self.cache)
     }
 
     /// Loads a tileset by extension without caching it. `.tsj` and `.json`
-    /// require the `json` feature; all other paths use the TSX parser.
+    /// require the `json` feature; all other paths require `xml` and use the TSX parser.
     pub fn load_tileset(&mut self, path: impl AsRef<Path>) -> Result<Tileset> {
         crate::parse::parse_tileset(path.as_ref(), &mut self.reader, &mut self.cache)
     }
@@ -180,6 +184,7 @@ impl<Cache: ResourceCache, Reader: ResourceReader> Loader<Cache, Reader> {
     /// All intermediate objects such as map tilesets will be stored in the [internal loader cache].
     ///
     /// [internal loader cache]: Loader::cache()
+    #[cfg(feature = "xml")]
     pub fn load_tmx_map(&mut self, path: impl AsRef<Path>) -> Result<Map> {
         crate::parse::xml::parse_map(path.as_ref(), &mut self.reader, &mut self.cache)
     }
@@ -193,6 +198,7 @@ impl<Cache: ResourceCache, Reader: ResourceReader> Loader<Cache, Reader> {
     /// ## Note
     /// This function will **not** cache the tileset inside the internal [`ResourceCache`], since
     /// in this context it is not an intermediate object.
+    #[cfg(feature = "xml")]
     pub fn load_tsx_tileset(&mut self, path: impl AsRef<Path>) -> Result<Tileset> {
         crate::parse::xml::parse_tileset(path.as_ref(), &mut self.reader, &mut self.cache)
     }

@@ -1,12 +1,13 @@
+#[cfg(feature = "xml")]
 use std::{collections::HashMap, path::Path};
 
+use crate::{Frame, Image, ObjectLayerData, Properties, Tileset};
+#[cfg(feature = "xml")]
 use crate::{
-    ResourceCache, ResourceReader, Result, Tileset,
-    animation::{Frame, parse_animation},
-    image::Image,
-    layers::ObjectLayerData,
-    properties::{Properties, parse_properties},
-    util::{get_attrs, parse_tag},
+    ResourceCache, ResourceReader, Result,
+    animation::parse_animation,
+    parse::xml::util::{XmlElement, get_attrs, parse_tag},
+    parse_properties,
 };
 
 /// A tile ID, local to a tileset.
@@ -73,9 +74,10 @@ impl<'tileset> std::ops::Deref for Tile<'tileset> {
     }
 }
 
+#[cfg(feature = "xml")]
 impl TileData {
     pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         path_relative_to: &Path,
         reader: &mut impl ResourceReader,
         cache: &mut impl ResourceCache,

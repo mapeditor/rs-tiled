@@ -2,10 +2,12 @@ use std::collections::HashMap;
 
 #[cfg(feature = "json")]
 use crate::parse::json::{properties, representative_tile, wang_tiles};
+use crate::{Properties, TileId};
+#[cfg(feature = "xml")]
 use crate::{
-    Result, TileId,
-    properties::{Properties, parse_properties},
-    util::{get_attrs, parse_tag},
+    Result,
+    parse::xml::util::{XmlElement, get_attrs, parse_tag},
+    parse_properties,
 };
 
 mod wang_color;
@@ -60,11 +62,10 @@ pub struct WangSet {
     pub properties: Properties,
 }
 
+#[cfg(feature = "xml")]
 impl WangSet {
     /// Reads data from XML parser to create a WangSet.
-    pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
-    ) -> Result<WangSet> {
+    pub(crate) fn new<R: std::io::BufRead>(elem: XmlElement<'_, R>) -> Result<WangSet> {
         // Get common data
         let ((user_type,), (name, wang_set_type, tile)) = get_attrs!(
             for v in (elem.attrs) {

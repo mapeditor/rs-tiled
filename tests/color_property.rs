@@ -1,4 +1,8 @@
-use std::{io::Cursor, path::Path};
+#![cfg(any(feature = "xml", feature = "json"))]
+
+#[cfg(feature = "xml")]
+use std::io::Cursor;
+use std::path::Path;
 
 use tiled::{Color, Loader, PropertyValue};
 
@@ -11,6 +15,7 @@ const UNSET: PropertyValue = PropertyValue::ColorValue(Color {
 
 // Tiled saves a color property that has not been given a color yet as an
 // empty string.
+#[cfg(feature = "xml")]
 #[test]
 fn unset_color_property_in_tmx() {
     let xml = r##"<map version="1.10" orientation="orthogonal" width="1" height="1" tilewidth="8" tileheight="8">
@@ -41,6 +46,7 @@ fn unset_color_property_in_tmx() {
     );
 }
 
+#[cfg(feature = "xml")]
 #[test]
 fn malformed_color_property_in_tmx() {
     for value in ["#", "x", "#12345", "#zz102030"] {

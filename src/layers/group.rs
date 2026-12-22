@@ -1,11 +1,14 @@
+#[cfg(feature = "xml")]
 use std::{collections::HashMap, path::Path, sync::Arc};
 
+use crate::{Layer, LayerData, util::map_wrapper};
+#[cfg(feature = "xml")]
 use crate::{
-    Layer, MapTilesetGid, ResourceCache, ResourceReader, Tileset,
+    MapTilesetGid, ResourceCache, ResourceReader, Tileset,
     error::Result,
-    layers::{LayerData, LayerTag},
+    layers::LayerTag,
+    parse::xml::util::*,
     properties::{Properties, parse_properties},
-    util::*,
 };
 
 /// The raw data of a [`GroupLayer`]. Does not include a reference to its parent [`Map`](crate::Map).
@@ -14,9 +17,10 @@ pub struct GroupLayerData {
     pub(crate) layers: Vec<LayerData>,
 }
 
+#[cfg(feature = "xml")]
 impl GroupLayerData {
     pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         infinite: bool,
         map_path: &Path,
         tilesets: &[MapTilesetGid],
@@ -104,6 +108,8 @@ impl<'map> GroupLayer<'map> {
     /// use tiled::Layer;
     /// # use tiled::Loader;
     ///
+    /// # #[cfg(not(feature = "xml"))] fn main() {}
+    /// # #[cfg(feature = "xml")]
     /// # fn main() {
     /// # let map = Loader::new()
     /// #     .load_tmx_map("assets/tiled_group_layers.tmx")

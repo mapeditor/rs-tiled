@@ -1,9 +1,13 @@
+#[cfg(feature = "xml")]
 use std::{collections::HashMap, path::Path};
 
+#[cfg(feature = "xml")]
 use crate::{
-    Error, Image, Properties, Result, parse_properties,
-    util::{get_attrs, map_wrapper, parse_tag},
+    Error, Properties, Result,
+    parse::xml::util::{XmlElement, get_attrs, parse_tag},
+    parse_properties,
 };
+use crate::{Image, util::map_wrapper};
 
 /// The raw data of an [`ImageLayer`]. Does not include a reference to its parent [`Map`](crate::Map).
 #[derive(Debug, PartialEq, Clone)]
@@ -16,9 +20,10 @@ pub struct ImageLayerData {
     pub repeat_y: bool,
 }
 
+#[cfg(feature = "xml")]
 impl ImageLayerData {
     pub(crate) fn new<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         map_path: &Path,
     ) -> Result<(Self, Properties)> {
         let mut image: Option<Image> = None;

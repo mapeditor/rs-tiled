@@ -1,8 +1,9 @@
 //! Structures related to tile animations.
 
+#[cfg(feature = "xml")]
 use crate::{
     error::Result,
-    util::{XmlElement, get_attrs, parse_tag},
+    parse::xml::util::{XmlElement, get_attrs, parse_tag},
 };
 
 /// A structure describing a [frame] of a [TMX tile animation].
@@ -19,6 +20,7 @@ pub struct Frame {
     pub duration: u32,
 }
 
+#[cfg(feature = "xml")]
 impl Frame {
     pub(crate) fn new<R: std::io::BufRead>(elem: XmlElement<'_, R>) -> Result<Frame> {
         let (tile_id, duration) = get_attrs!(
@@ -33,6 +35,7 @@ impl Frame {
     }
 }
 
+#[cfg(feature = "xml")]
 pub(crate) fn parse_animation<R: std::io::BufRead>(elem: XmlElement<'_, R>) -> Result<Vec<Frame>> {
     let mut animation = Vec::new();
     parse_tag!(elem, {

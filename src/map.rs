@@ -1,21 +1,16 @@
 //! Structures related to Tiled maps.
 
-use std::{
-    collections::HashMap,
-    fmt,
-    path::{Path, PathBuf},
-    str::FromStr,
-    sync::Arc,
-};
+use std::{fmt, path::PathBuf, str::FromStr, sync::Arc};
 
+use crate::{Color, Layer, LayerData, Properties, Tileset};
+#[cfg(feature = "xml")]
 use crate::{
-    EmbeddedParseResultType, Layer, ResourceCache, ResourceReader,
-    error::Result,
-    layers::{LayerData, LayerTag},
-    properties::{Color, Properties, parse_properties},
-    tileset::Tileset,
-    util::{get_attrs, parse_tag},
+    EmbeddedParseResultType, LayerTag, ResourceCache, ResourceReader, Result,
+    parse::xml::util::{XmlElement, get_attrs, parse_tag},
+    parse_properties,
 };
+#[cfg(feature = "xml")]
+use std::{collections::HashMap, path::Path};
 
 pub(crate) struct MapTilesetGid {
     pub first_gid: Gid,
@@ -26,7 +21,7 @@ pub(crate) struct MapTilesetGid {
 #[derive(PartialEq, Clone)]
 pub struct Map {
     pub(crate) version: String,
-    /// The path first used in a [`ResourceReader`] to load this map.
+    /// The path first used in a [`ResourceReader`](crate::ResourceReader) to load this map.
     pub source: PathBuf,
     /// The way tiles are laid out in the map.
     pub orientation: Orientation,
@@ -150,6 +145,8 @@ impl Map {
     /// ```
     /// # use tiled::Loader;
     /// #
+    /// # #[cfg(not(feature = "xml"))] fn main() {}
+    /// # #[cfg(feature = "xml")]
     /// # fn main() {
     /// # struct Renderer;
     /// # impl Renderer {
@@ -181,9 +178,10 @@ impl Map {
     }
 }
 
+#[cfg(feature = "xml")]
 impl Map {
     pub(crate) fn parse_xml<R: std::io::BufRead>(
-        elem: crate::util::XmlElement<'_, R>,
+        elem: XmlElement<'_, R>,
         map_path: &Path,
         reader: &mut impl ResourceReader,
         cache: &mut impl ResourceCache,

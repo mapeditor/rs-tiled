@@ -27,6 +27,8 @@ pub trait ResourceCache {
     /// # use tiled::Result;
     /// # use std::sync::Arc;
     ///
+    /// # #[cfg(not(feature = "xml"))] fn main() {}
+    /// # #[cfg(feature = "xml")]
     /// # fn main() -> Result<()> {
     /// let mut loader = Loader::new();
     /// let path = "assets/tilesheet.tsx";

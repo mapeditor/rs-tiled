@@ -3,7 +3,8 @@ use std::path::Path;
 
 use quick_xml::Reader;
 
-use crate::{Error, ResourceCache, ResourceReader, Result, Tileset, util::parse_root_element};
+use super::util::parse_root_element;
+use crate::{Error, ResourceCache, ResourceReader, Result, Tileset};
 
 pub fn parse_tileset(
     path: &Path,

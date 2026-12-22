@@ -1,3 +1,5 @@
+#![cfg(feature = "xml")]
+
 use std::{collections::HashMap, io::Cursor, path::Path};
 
 use tiled::{Loader, Map, TileLayer};
