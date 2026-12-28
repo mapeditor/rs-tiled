@@ -34,6 +34,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Image layers without an image in JSON maps (saved by Tiled as an empty
   path) now have no image, like in TMX, instead of pointing at the map's
   directory.
+- Maps and tilesets with Wang sets saved before Tiled 1.5 no longer fail to load.
+  Their separate edge and corner colors are combined in `WangSet::wang_colors`,
+  like Tiled does, in both XML and JSON.
 
 ## [0.16.1]
 ### Added

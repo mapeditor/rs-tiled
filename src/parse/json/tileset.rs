@@ -4,7 +4,7 @@ use serde::{Deserialize, Deserializer, de::Error};
 
 use crate::{
     Frame, ImageRect, Properties, ResourceCache, ResourceReader, Result, TileData, TileId, Tileset,
-    TilesetProperties, Transformations, WangId, WangSet, WangTile,
+    TilesetProperties, Transformations, WangColor, WangId, WangSet, WangTile,
 };
 
 use super::{
@@ -40,7 +40,7 @@ pub(super) struct TilesetFile {
     #[serde(default)]
     tiles: Vec<Tile>,
     #[serde(default)]
-    wangsets: Vec<WangSet>,
+    wangsets: Vec<WangSetFile>,
     #[serde(default, deserialize_with = "properties")]
     properties: Properties,
 }
@@ -64,6 +64,25 @@ struct Tile {
     objectgroup: Option<Objects>,
     #[serde(default, deserialize_with = "properties")]
     properties: Properties,
+}
+
+#[derive(Deserialize)]
+struct WangSetFile {
+    #[serde(flatten)]
+    wang_set: WangSet,
+    // Combined into a single list of colors since Tiled 1.5
+    #[serde(default)]
+    edgecolors: Vec<WangColor>,
+    #[serde(default)]
+    cornercolors: Vec<WangColor>,
+}
+
+impl WangSetFile {
+    fn resolve(mut self) -> WangSet {
+        self.wang_set
+            .add_legacy_colors(self.edgecolors, self.cornercolors);
+        self.wang_set
+    }
 }
 
 impl TilesetFile {
@@ -100,7 +119,10 @@ impl TilesetFile {
             self.attributes,
             image,
             tiles,
-            self.wangsets,
+            self.wangsets
+                .into_iter()
+                .map(WangSetFile::resolve)
+                .collect(),
             self.properties,
             (self.tileoffset.x, self.tileoffset.y),
             self.transformations,
