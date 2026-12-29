@@ -114,7 +114,9 @@ impl WorldPattern {
         };
 
         let x = match captures.get(1) {
-            Some(x) => x.as_str().parse::<i32>().unwrap(),
+            Some(x) => x.as_str().parse::<i32>().map_err(|_| {
+                Error::RangeError(format!("Capture x '{}' is not a valid integer", x.as_str()))
+            })?,
             None => {
                 return Err(Error::NoMatchFound {
                     path: path.to_owned(),
@@ -123,7 +125,9 @@ impl WorldPattern {
         };
 
         let y = match captures.get(2) {
-            Some(y) => y.as_str().parse::<i32>().unwrap(),
+            Some(y) => y.as_str().parse::<i32>().map_err(|_| {
+                Error::RangeError(format!("Capture y '{}' is not a valid integer", y.as_str()))
+            })?,
             None => {
                 return Err(Error::NoMatchFound {
                     path: path.to_owned(),
@@ -185,4 +189,45 @@ pub(crate) fn parse_world(
     world.source = world_path.to_owned();
 
     Ok(world)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn world_pattern(pattern: &str) -> WorldPattern {
+        WorldPattern {
+            regexp: Regex::new(pattern).unwrap(),
+            multiplier_x: 1,
+            multiplier_y: 1,
+            offset_x: 0,
+            offset_y: 0,
+        }
+    }
+
+    #[test]
+    fn match_path_rejects_non_numeric_captures() {
+        let pattern = world_pattern(r"map-(\w+)-(\w+)\.tmx");
+
+        let err = pattern.match_path("map-a-b.tmx").unwrap_err();
+        assert!(matches!(err, Error::RangeError(_)));
+        assert_eq!(
+            err.to_string(),
+            "Range error: Capture x 'a' is not a valid integer"
+        );
+
+        let pattern = world_pattern(r"map-(\d+)-(\w+)\.tmx");
+        let err = pattern.match_path("map-1-b.tmx").unwrap_err();
+        assert_eq!(
+            err.to_string(),
+            "Range error: Capture y 'b' is not a valid integer"
+        );
+    }
+
+    #[test]
+    fn match_path_accepts_numeric_captures() {
+        let pattern = world_pattern(r"map-(\d+)-(\d+)\.tmx");
+        let map = pattern.match_path("map-4-5.tmx").unwrap();
+        assert_eq!((map.x, map.y), (4, 5));
+    }
 }
