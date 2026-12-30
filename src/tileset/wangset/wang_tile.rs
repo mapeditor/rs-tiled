@@ -16,6 +16,17 @@ impl FromStr for WangId {
 
     fn from_str(s: &str) -> std::result::Result<WangId, Error> {
         let mut ret = [0u8; 8];
+        // Before Tiled 1.5, Wang IDs were saved as a hexadecimal number with 4 bits per color.
+        if let Some(hex) = s.strip_prefix("0x") {
+            let bits = u32::from_str_radix(hex, 16).map_err(|_| Error::InvalidWangIdEncoding {
+                read_string: s.to_string(),
+            })?;
+            for (i, color) in ret.iter_mut().enumerate() {
+                *color = (bits >> (i * 4) & 0xf) as u8;
+            }
+            return Ok(WangId(ret));
+        }
+
         let values: Vec<&str> = s
             .trim_start_matches('[')
             .trim_end_matches(']')
