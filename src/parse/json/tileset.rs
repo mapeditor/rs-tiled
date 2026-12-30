@@ -40,7 +40,7 @@ pub(super) struct TilesetFile {
     #[serde(default)]
     tiles: Vec<Tile>,
     #[serde(default)]
-    wangsets: Vec<WangSetFile>,
+    wangsets: Vec<JsonWangSet>,
     #[serde(default, deserialize_with = "properties")]
     properties: Properties,
 }
@@ -67,7 +67,7 @@ struct Tile {
 }
 
 #[derive(Deserialize)]
-struct WangSetFile {
+struct JsonWangSet {
     #[serde(flatten)]
     wang_set: WangSet,
     // Combined into a single list of colors since Tiled 1.5
@@ -77,7 +77,7 @@ struct WangSetFile {
     cornercolors: Vec<WangColor>,
 }
 
-impl WangSetFile {
+impl JsonWangSet {
     fn resolve(mut self) -> WangSet {
         self.wang_set
             .add_legacy_colors(self.edgecolors, self.cornercolors);
@@ -121,7 +121,7 @@ impl TilesetFile {
             tiles,
             self.wangsets
                 .into_iter()
-                .map(WangSetFile::resolve)
+                .map(JsonWangSet::resolve)
                 .collect(),
             self.properties,
             (self.tileoffset.x, self.tileoffset.y),
